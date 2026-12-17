@@ -1,6 +1,6 @@
 {
   "name": "sts32xx-servo-driver",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node.js driver for STS servos and the STS32XX firmware v9 motion extension",
   "keywords": ["sts32xx", "sts3215", "sts3235", "sts3250", "servo", "serialport", "robotics"],
   "license": "MIT",
