@@ -1,0 +1,50 @@
+name: STS32XX servo driver
+
+on:
+  pull_request:
+    paths: ['host/servo-driver/**', 'package*.json', '.github/workflows/servo-driver.yml']
+  push:
+    branches: [main]
+    tags: ['servo-driver-v*']
+    paths: ['host/servo-driver/**', 'package*.json', '.github/workflows/servo-driver.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run test:driver
+      - run: npm run test:driver-package
+
+  # Configure servo-driver.yml as the package's trusted publisher on npm.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/servo-driver-v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Verify the release tag matches the driver version
+        run: |
+          version=$(node -p "require('./host/servo-driver/package.json').version")
+          test "$GITHUB_REF_NAME" = "servo-driver-v$version"
+      - run: npm publish --workspace sts32xx-servo-driver --access public

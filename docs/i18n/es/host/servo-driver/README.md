@@ -17,36 +17,22 @@ Las operaciones heredadas utilizan la tabla de control STS incluida en este paqu
 <a id="install"></a>
 ## Instalar
 
-De este repositorio:
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
 
-En otro proyecto Node.js, instale el archivo generado por el último comando:
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-Esto funciona sin publicar en un registro npm. El archivo contiene la biblioteca, ejemplos, README y licencia. Las dependencias seriales se instalan a través de npm; firmware, registros y resultados de pruebas no están incluidos.
-
-JS común:
+CommonJS
 
 ```js
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ES módulos:
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-Las herramientas de repositorio existentes pueden continuar importando `host/servo-driver` directamente. Utilice la exportación principal del paquete; Las rutas de archivos internos no forman parte de su público API.
 
 <a id="connect-and-read"></a>
 ## Conéctate y lee
@@ -106,7 +92,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
   { timeoutMs: 100, rejectOnAlarm: true });
 ```
 
-Una escritura de objetivo heredada puede habilitar automáticamente el torque, según la configuración guardada. Las escrituras persistentes pueden cambiar la calibración, los límites o las ganancias. Desactive el torque antes de cambiar la configuración. Los ajustes API guardan ID, baudios y response-level cambian; use la [configuración CLI](../../tools/settings/README.md) en el repositorio para obtener el backup/restore completo. Los comandos de restablecimiento de fábrica, reset-template y calibración se exponen a través de `servo.protocol`; llámelos sólo cuando se pretendan realizar esos cambios.
+Una escritura de objetivo heredada puede habilitar automáticamente el torque, según la configuración guardada. Las escrituras persistentes pueden cambiar la calibración, los límites o las ganancias. Desactive el torque antes de cambiar la configuración. Los ajustes API guardan ID, baudios y response-level cambian; use la [configuración CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md) en el repositorio para obtener el backup/restore completo. Los comandos de restablecimiento de fábrica, reset-template y calibración se exponen a través de `servo.protocol`; llámelos sólo cuando se pretendan realizar esos cambios.
 
 <a id="v9-control-lifecycle"></a>
 ## ciclo de vida del control v9
@@ -137,7 +123,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-Este fragmento muestra las llamadas; el [ejemplo de movimiento completo](../../../../../host/servo-driver/examples/v9-move.js) incluye validación, sondeo de preparación, verificaciones de aceptación y limpieza torque-off. Si los reconocimientos de escritura están deshabilitados, las escrituras heredadas necesitan `expectResponse: false` y verificación de relectura. El ejemplo completo maneja esto automáticamente.
+Este fragmento muestra las llamadas; el [ejemplo de movimiento completo](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js) incluye validación, sondeo de preparación, verificaciones de aceptación y limpieza torque-off. Si los reconocimientos de escritura están deshabilitados, las escrituras heredadas necesitan `expectResponse: false` y verificación de relectura. El ejemplo completo maneja esto automáticamente.
 
 El firmware mantiene el último objetivo y retiene el último esfuerzo de gravedad hasta que se reemplaza o se desactiva el torque. No hay latidos, tiempo de espera de comando ni vencimiento de la gravedad. **Cerrar la conexión en serie no detiene ni libera el motor.** Elija la limpieza de la aplicación que se adapte al mecanismo; soltar un brazo cargado puede hacerlo caer. La protección del sensor y del motor permanece activa en el firmware.
 
@@ -227,12 +213,12 @@ Los dos primeros ejemplos solo leen. El ejemplo de movimiento requiere una confi
 Desde la raíz del repositorio:
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-Las pruebas utilizan transportes falsos y no abren puertos serie. La verificación del paquete instala el archivo real en un proyecto temporal, utilizando las dependencias almacenadas en caché de npm desde `npm ci`, y verifica las importaciones CommonJS/ESM y los puntos de entrada de ejemplo. No publica el paquete. La instalación de producción puede requerir herramientas de compilación nativas si un enlace serial-port no está disponible para el sistema operativo y CPU.
+Las pruebas simulan la comunicación. La comprobación del paquete instala el archivo en un proyecto temporal y verifica CommonJS, los módulos ES y los comandos de ejemplo sin abrir un puerto serie. Si no hay un módulo serie precompilado para tu plataforma, la instalación puede requerir herramientas de compilación nativas.
 
-[MIT](../../../../../host/servo-driver/LICENSE), derechos de autor 2026 STS32XX-Firmware colaboradores. Esta licencia cubre este directorio de controladores, incluidos ejemplos y pruebas. No otorga nuevas licencias de firmware ni de código de proveedor en ninguna otra parte del repositorio. Las dependencias conservan sus propias licencias.
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE), derechos de autor 2026 STS32XX-Firmware colaboradores. Esta licencia cubre este directorio de controladores, incluidos ejemplos y pruebas. No otorga nuevas licencias de firmware ni de código de proveedor en ninguna otra parte del repositorio. Las dependencias conservan sus propias licencias.
 <!-- /translated-content -->

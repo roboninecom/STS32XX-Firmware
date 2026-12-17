@@ -1,7 +1,7 @@
 # STS32XX servo driver
 
 <!-- documentation-languages -->
-[English](../../docs/i18n/en/host/servo-driver/README.md) · [Русский](../../docs/i18n/ru/host/servo-driver/README.md) · [Español](../../docs/i18n/es/host/servo-driver/README.md) · [Français](../../docs/i18n/fr/host/servo-driver/README.md) · [Deutsch](../../docs/i18n/de/host/servo-driver/README.md) · [Português (Brasil)](../../docs/i18n/pt-BR/host/servo-driver/README.md) · [简体中文](../../docs/i18n/zh-CN/host/servo-driver/README.md) · [日本語](../../docs/i18n/ja/host/servo-driver/README.md) · [हिन्दी](../../docs/i18n/hi/host/servo-driver/README.md) · [العربية](../../docs/i18n/ar/host/servo-driver/README.md)
+[English](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/en/host/servo-driver/README.md) · [Русский](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/ru/host/servo-driver/README.md) · [Español](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/es/host/servo-driver/README.md) · [Français](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/fr/host/servo-driver/README.md) · [Deutsch](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/de/host/servo-driver/README.md) · [Português (Brasil)](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/pt-BR/host/servo-driver/README.md) · [简体中文](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/zh-CN/host/servo-driver/README.md) · [日本語](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/ja/host/servo-driver/README.md) · [हिन्दी](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/hi/host/servo-driver/README.md) · [العربية](https://github.com/roboninecom/STS32XX-Firmware/blob/main/docs/i18n/ar/host/servo-driver/README.md)
 <!-- /documentation-languages -->
 
 Node.js driver for STS serial servos and the STS32XX firmware **v9 motion
@@ -15,39 +15,22 @@ The package is for Node.js, not browser Web Serial.
 
 ## Install
 
-From this repository:
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
 
-In another Node.js project, install the archive produced by the last command:
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-This works without publishing to an npm registry. The archive contains the
-library, examples, README and license. Serial dependencies install through npm;
-firmware, logs and test results are not included.
-
-CommonJS:
+CommonJS
 
 ```js
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ES modules:
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-Existing repository tools can continue importing `host/servo-driver` directly.
-Use the package's main export; internal file paths are not part of its public API.
 
 ## Connect and read
 
@@ -119,7 +102,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
 A legacy goal write can automatically enable torque, depending on saved settings.
 Persistent writes can change calibration, limits or gains. Disable torque before
 changing settings. The settings API guards ID, baud and response-level changes;
-use the [settings CLI](../../tools/settings/README.md) in the repository for full
+use the [settings CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md) in the repository for full
 backup/restore. Factory reset, reset-template and calibration commands are exposed
 through `servo.protocol`; call them only when those changes are intended.
 
@@ -153,7 +136,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-This snippet shows the calls; the [complete motion example](examples/v9-move.js)
+This snippet shows the calls; the [complete motion example](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js)
 includes validation, readiness polling, acceptance checks and torque-off cleanup.
 If write acknowledgments are disabled, legacy writes need `expectResponse: false`
 and readback verification. The complete example handles this automatically.
@@ -279,18 +262,14 @@ argument: signed gravity effort, default zero. Do not use it to support an arm l
 From the repository root:
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-Tests use fake transports and do not open serial ports. The package check installs
-the actual archive in a temporary project, using npm's cached dependencies from
-`npm ci`, and verifies CommonJS/ESM imports and example entry points. It does not
-publish the package. Production installation may require native build tools if a
-serial-port binding is unavailable for the operating system and CPU.
+Tests use simulated transports. The package check installs the archive in a temporary project and checks CommonJS, ES modules and the example commands without opening a serial port. If no prebuilt serial binding is available for your platform, installation may require native build tools.
 
-[MIT](LICENSE), copyright 2026 STS32XX-Firmware contributors. This license covers
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE), copyright 2026 STS32XX-Firmware contributors. This license covers
 this driver directory, including examples and tests. It does not relicense
 firmware or vendor code elsewhere in the repository. Dependencies retain their
 own licenses.

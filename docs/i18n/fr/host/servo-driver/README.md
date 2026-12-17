@@ -17,36 +17,22 @@ Les opérations héritées utilisent la table de contrôle STS incluse dans ce p
 <a id="install"></a>
 ## Installer
 
-Depuis ce référentiel :
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
 
-Dans un autre projet Node.js, installez l'archive produite par la dernière commande :
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-Cela fonctionne sans publication dans un registre npm. L'archive contient la bibliothèque, les exemples, README et la licence. Les dépendances en série s'installent via npm ; le micrologiciel, les journaux et les résultats des tests ne sont pas inclus.
-
-CommonJS :
+CommonJS
 
 ```js
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ES modules :
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-Les outils de référentiel existants peuvent continuer à importer `host/servo-driver` directement. Utilisez l'exportation principale du package ; les chemins de fichiers internes ne font pas partie de son public API.
 
 <a id="connect-and-read"></a>
 ## Connectez-vous et lisez
@@ -106,7 +92,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
   { timeoutMs: 100, rejectOnAlarm: true });
 ```
 
-Une écriture d'objectif héritée peut activer automatiquement le couple, en fonction des paramètres enregistrés. Les écritures persistantes peuvent modifier l'étalonnage, les limites ou les gains. Désactivez le couple avant de modifier les paramètres. Les paramètres API protègent ID, bauds et response-level changent ; utilisez les [paramètres CLI](../../tools/settings/README.md) dans le référentiel pour un backup/restore complet. La réinitialisation d'usine, reset-template et les commandes d'étalonnage sont exposées via `servo.protocol` ; appelez-les uniquement lorsque ces changements sont prévus.
+Une écriture d'objectif héritée peut activer automatiquement le couple, en fonction des paramètres enregistrés. Les écritures persistantes peuvent modifier l'étalonnage, les limites ou les gains. Désactivez le couple avant de modifier les paramètres. Les paramètres API protègent ID, bauds et response-level changent ; utilisez les [paramètres CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md) dans le référentiel pour un backup/restore complet. La réinitialisation d'usine, reset-template et les commandes d'étalonnage sont exposées via `servo.protocol` ; appelez-les uniquement lorsque ces changements sont prévus.
 
 <a id="v9-control-lifecycle"></a>
 ## Cycle de vie du contrôle v9
@@ -137,7 +123,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-Cet extrait montre les appels ; l'[exemple de mouvement complet ](../../../../../host/servo-driver/examples/v9-move.js) comprend la validation, l'interrogation de préparation, les contrôles d'acceptation et le nettoyage torque-off. Si les accusés de réception d'écriture sont désactivés, les écritures héritées nécessitent `expectResponse: false` et une vérification par relecture. L'exemple complet gère cela automatiquement.
+Cet extrait montre les appels ; l'[exemple de mouvement complet ](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js) comprend la validation, l'interrogation de préparation, les contrôles d'acceptation et le nettoyage torque-off. Si les accusés de réception d'écriture sont désactivés, les écritures héritées nécessitent `expectResponse: false` et une vérification par relecture. L'exemple complet gère cela automatiquement.
 
 Le micrologiciel conserve la dernière cible et conserve le dernier effort de gravité jusqu'à ce qu'il soit remplacé ou que le couple soit désactivé. Il n’y a pas de battement de cœur, de délai d’attente de commande ou d’expiration de gravité. **La fermeture de la connexion série n'arrête ni ne libère un moteur.** Choisissez le nettoyage de l'application en fonction du mécanisme ; relâcher un bras chargé peut le faire tomber. La protection des capteurs et du moteur reste active dans le firmware.
 
@@ -227,12 +213,12 @@ Les deux premiers exemples ne font que lire. L'exemple de mouvement nécessite u
 Depuis la racine du référentiel :
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-Les tests utilisent de faux transports et n'ouvrent pas de ports série. La vérification du package installe l'archive réelle dans un projet temporaire, en utilisant les dépendances mises en cache de npm à partir de `npm ci`, et vérifie les importations CommonJS/ESM et les exemples de points d'entrée. Il ne publie pas le package. L'installation de production peut nécessiter des outils de construction natifs si une liaison serial-port n'est pas disponible pour le système d'exploitation et CPU.
+Les tests simulent les communications. La vérification du paquet installe l’archive dans un projet temporaire et teste CommonJS, les modules ES et les commandes d’exemple sans ouvrir de port série. Si le module série précompilé est indisponible pour votre plateforme, des outils de compilation natifs peuvent être nécessaires.
 
-[MIT](../../../../../host/servo-driver/LICENSE), copyright 2026 STS32XX-Firmware contributeurs. Cette licence couvre ce répertoire de pilotes, y compris des exemples et des tests. Il n'accorde pas de licence au micrologiciel ou au code du fournisseur ailleurs dans le référentiel. Les dépendances conservent leurs propres licences.
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE), copyright 2026 STS32XX-Firmware contributeurs. Cette licence couvre ce répertoire de pilotes, y compris des exemples et des tests. Il n'accorde pas de licence au micrologiciel ou au code du fournisseur ailleurs dans le référentiel. Les dépendances conservent leurs propres licences.
 <!-- /translated-content -->

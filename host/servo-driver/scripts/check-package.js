@@ -9,6 +9,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
+const examples = ['discover.js', 'v9-feedback.js', 'v9-move.js'];
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-driver-package-'));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const exec = (file, args, cwd) => execFileSync(file, args, {
@@ -19,12 +20,11 @@ try {
   const names = packed.files.map(file => file.path);
   for (const required of ['index.js', 'StsServo.js', 'package.json', 'LICENSE', 'README.md', 'transport/SerialTransport.js'])
     assert(names.includes(required), `${required} is missing from the archive`);
-  for (const example of ['discover.js', 'v9-feedback.js', 'v9-move.js'])
-    assert(names.includes(`examples/${example}`), `Missing example ${example}`);
   assert(names.every(name => !/^(test|scripts|results|backups|node_modules)\//.test(name)),
     'Development files leaked into the archive');
   fs.writeFileSync(path.join(temporary, 'package.json'), JSON.stringify({ private: true }));
-  exec(npm, ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+  // A clean npm ci caches tarballs but may lack registry metadata for version ranges.
+  exec(npm, ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund',
     path.join(temporary, packed.filename)], temporary);
   exec(process.execPath, ['-e', `
     const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ try {
     assert.equal(driver.ArmCodec.encodeGravity({ session: 1, sequence: 1, gravityEffort: -10 }).length, 6);
     import('sts32xx-servo-driver').then(module => assert.equal(module.default.StsServo, driver.StsServo));
   `], temporary);
-  for (const example of ['discover.js', 'v9-feedback.js', 'v9-move.js']) {
+  for (const example of examples) {
     const entry = path.join(temporary, 'node_modules', 'sts32xx-servo-driver', 'examples', example);
     assert(exec(process.execPath, [entry, '--help'], temporary).includes('PORT'));
   }

@@ -510,56 +510,56 @@
       }
     },
     "host/servo-driver/README.md": {
-      "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+      "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
       "translations": {
         "en": {
           "path": "docs/i18n/en/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "source-copy"
         },
         "ru": {
           "path": "docs/i18n/ru/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "es": {
           "path": "docs/i18n/es/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "fr": {
           "path": "docs/i18n/fr/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "de": {
           "path": "docs/i18n/de/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "pt-BR": {
           "path": "docs/i18n/pt-BR/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "zh-CN": {
           "path": "docs/i18n/zh-CN/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "ja": {
           "path": "docs/i18n/ja/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "hi": {
           "path": "docs/i18n/hi/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         },
         "ar": {
           "path": "docs/i18n/ar/host/servo-driver/README.md",
-          "source_sha256": "9d623029a6c3ec58f123084315d099f64398c13572365e27ba833bf8b46d99c4",
+          "source_sha256": "434993f702ebdff50e8120b18d66e6dc1af3893eeccadff997bfef9fbed9e118",
           "review": "machine-translated-structurally-checked"
         }
       }

@@ -17,21 +17,9 @@ STS シリアルサーボと STS32XX ファームウェアの **v9 モーショ�
 <a id="install"></a>
 ## インストール
 
-このリポジトリから:
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
-
-別のNode.jsプロジェクトで、最後のコマンドで生成されたアーカイブをインストールします。
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-これはnpmレジストリに公開せずに動作する。アーカイブにはライブラリ、サンプル、README、ライセンスが含まれている。npm経由でインストールされるシリアル依存性。ファームウェア、ログ、テスト結果は含まれていない。
 
 CommonJS
 
@@ -39,14 +27,12 @@ CommonJS
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ESモジュール:
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-既存のリポジトリツールはインポートを継続できる `host/servo-driver` パッケージのメインエクスポートを使用する。内部ファイルパスは公開されていない API.
 
 <a id="connect-and-read"></a>
 ## 接続して読む
@@ -106,7 +92,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
   { timeoutMs: 100, rejectOnAlarm: true });
 ```
 
-レガシーゴールライトは、保存された設定に応じてトルクを自動的に有効にします。永続的な書き込みは、キャリブレーション、制限、ゲインを変更できます。設定を変更する前にトルクを無効にします。 API 警備員 IDバウドと response-level 変更; 使用 [設定 CLI](../../tools/settings/README.md) リポジトリに格納しておけば backup/restore工場のリセット reset-template キャリブレーションコマンドは `servo.protocol`; これらの変更が意図されている場合にのみそれらを呼び出します。
+レガシーゴールライトは、保存された設定に応じてトルクを自動的に有効にします。永続的な書き込みは、キャリブレーション、制限、ゲインを変更できます。設定を変更する前にトルクを無効にします。 API 警備員 IDバウドと response-level 変更; 使用 [設定 CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md) リポジトリに格納しておけば backup/restore工場のリセット reset-template キャリブレーションコマンドは `servo.protocol`; これらの変更が意図されている場合にのみそれらを呼び出します。
 
 <a id="v9-control-lifecycle"></a>
 ## v9制御ライフサイクル
@@ -137,7 +123,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-このスニペットは、コールを示している。[完全なモーションサンプルである](../../../../../host/servo-driver/examples/v9-move.js)には、検証、準備のポーリング、受け入れチェック、torque-offクリーンアップが含まれる。書き込みの承認を無効にすると、レガシー書き込みには、`expectResponse: false`と読み取り検証が必要である。完全な例では、これを自動的に処理する。
+このスニペットは、コールを示している。[完全なモーションサンプルである](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js)には、検証、準備のポーリング、受け入れチェック、torque-offクリーンアップが含まれる。書き込みの承認を無効にすると、レガシー書き込みには、`expectResponse: false`と読み取り検証が必要である。完全な例では、これを自動的に処理する。
 
 ファームウェアは最後の目標を保持し、重力補償の最新の出力値を、新しい値で置き換えるかトルクを無効にするまで維持します。ハートビート、コマンドのタイムアウト、重力補償の有効期限はありません。**シリアル接続を閉じても、モーターは停止せず、保持も解除されません。** 終了処理は機構に合わせて設計してください。荷重を支えるアームの保持を解除すると落下することがあります。ファームウェア内のセンサーとモーターの保護機能は動作を続けます。
 
@@ -227,12 +213,12 @@ node examples/v9-move.js /dev/cu.usbmodemYOUR_ADAPTER 2 2048 100 /path/to/config
 リポジトリルートから:
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-テストではフェイクトランスポートを使用し、シリアルポートを開かない。パッケージチェックでは、npmのキャッシュされた依存関係を使用して、実際のアーカイブを一時的なプロジェクトにインストールする。 `npm ci`そして検証します CommonJS/ESM imports およびサンプルエントリポイント. パッケージを公開しない。本番環境へのインストールには、ネイティブビルドツールが必要な場合がある。 serial-port バインディングはオペレーティングシステムでは使用できません。 CPU.
+テストでは通信をシミュレートします。パッケージの検証では一時プロジェクトにアーカイブをインストールし、シリアルポートを開かずに CommonJS、ES モジュール、サンプルコマンドの動作を確認します。環境に対応するビルド済みのシリアル通信モジュールがない場合は、インストール時にネイティブビルドツールが必要になることがあります。
 
-[MIT](../../../../../host/servo-driver/LICENSE)著作権 2026 STS32XX-Firmware このライセンスは、サンプルやテストなど、このドライバディレクトリをカバーしている。リポジトリ内の他の場所にファームウェアやベンダーコードを再ライセンスすることはない。依存関係は、独自のライセンスを保持する。
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE)著作権 2026 STS32XX-Firmware このライセンスは、サンプルやテストなど、このドライバディレクトリをカバーしている。リポジトリ内の他の場所にファームウェアやベンダーコードを再ライセンスすることはない。依存関係は、独自のライセンスを保持する。
 <!-- /translated-content -->

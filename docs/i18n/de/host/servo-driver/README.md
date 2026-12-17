@@ -17,36 +17,22 @@ Legacy Operationen verwenden die STS Steuertabelle in diesem Paket enthalten. Er
 <a id="install"></a>
 ## Installation
 
-Aus diesem Projektarchiv:
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
 
-Installieren Sie in einem anderen Projekt von Node.js das Archiv, das mit dem letzten Befehl erstellt wurde:
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-Das Archiv enthält die Bibliothek, Beispiele, README und Lizenz. Serienabhängigkeiten werden über npm installiert; Firmware, Protokolle und Testergebnisse sind nicht enthalten.
-
-HäufigJS
+CommonJS
 
 ```js
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ES Module:
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-Bestehende Repository-Tools können `host/servo-driver` direkt importieren. Verwenden Sie den Hauptexport des Pakets; interne Dateipfade sind nicht Teil seiner öffentlichen API.
 
 <a id="connect-and-read"></a>
 ## Verbinden und lesen
@@ -106,7 +92,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
   { timeoutMs: 100, rejectOnAlarm: true });
 ```
 
-Ein Legacy-Goal-Write kann automatisch das Drehmoment aktivieren, abhängig von den gespeicherten Einstellungen. Persistente Schreibweisen können Kalibrierung, Grenzen oder Gewinne ändern. Deaktivieren Sie das Drehmoment, bevor Sie die Einstellungen ändern. Die Einstellungen API Wächter ID, Baud und response-level Änderungen; verwenden Sie die [Einstellungen CLI](../../tools/settings/README.md) im Repository für volle backup/restore. Factory Reset, reset-template und Kalibrierbefehle werden durch `servo.protocol` ausgesetzt; rufen Sie sie nur, wenn diese Änderungen beabsichtigt sind.
+Ein Legacy-Goal-Write kann automatisch das Drehmoment aktivieren, abhängig von den gespeicherten Einstellungen. Persistente Schreibweisen können Kalibrierung, Grenzen oder Gewinne ändern. Deaktivieren Sie das Drehmoment, bevor Sie die Einstellungen ändern. Die Einstellungen API Wächter ID, Baud und response-level Änderungen; verwenden Sie die [Einstellungen CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md) im Repository für volle backup/restore. Factory Reset, reset-template und Kalibrierbefehle werden durch `servo.protocol` ausgesetzt; rufen Sie sie nur, wenn diese Änderungen beabsichtigt sind.
 
 <a id="v9-control-lifecycle"></a>
 ## v9 Lebenszyklus der Kontrolle
@@ -137,7 +123,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-Dieses Snippet zeigt die Aufrufe an; das [complete motion example](../../../../../host/servo-driver/examples/v9-move.js) enthält Validierung, Bereitschaftsabfrage, Abnahmeprüfungen und torque-off Bereinigung. Wenn Schreibbestätigungen deaktiviert sind, benötigen Legacy writes `expectResponse: false` und Rückholverifikation. Das komplette Beispiel übernimmt dies automatisch.
+Dieses Snippet zeigt die Aufrufe an; das [complete motion example](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js) enthält Validierung, Bereitschaftsabfrage, Abnahmeprüfungen und torque-off Bereinigung. Wenn Schreibbestätigungen deaktiviert sind, benötigen Legacy writes `expectResponse: false` und Rückholverifikation. Das komplette Beispiel übernimmt dies automatisch.
 
 Die Firmware hält das letzte Ziel und behält den letzten Schwerkraftaufwand, bis ersetzt oder Drehmoment deaktiviert ist. Es gibt keinen Herzschlag, keinen Timeout oder das Auslaufen der Schwerkraft. **Das Schließen der seriellen Verbindung hält einen Motor nicht an oder lässt ihn los.** Wählen Sie eine Bereinigung der Anwendung, um den Mechanismus anzupassen; die Freigabe eines geladenen Arms kann ihn fallen lassen. Sensor und Motorschutz bleiben in der Firmware aktiv.
 
@@ -227,12 +213,12 @@ Die ersten beiden Beispiele lesen nur. Das Bewegungsbeispiel erfordert eine JSON
 Aus dem Repository-Stammverzeichnis:
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-Tests verwenden gefälschte Transporte und öffnen keine seriellen Ports. Die Paketprüfung installiert das aktuelle Archiv in einem temporären Projekt, wobei die zwischengespeicherten Abhängigkeiten von `npm ci` von npm verwendet werden, und überprüft CommonJS/ESM-Importe und Beispieleingabepunkte. Es veröffentlicht das Paket nicht. Produktionsinstallation kann native Build-Tools erfordern, wenn eine serial-port-Bindung für das Betriebssystem und CPU nicht verfügbar ist.
+Die Tests verwenden simulierte Verbindungen. Die Paketprüfung installiert das Archiv in einem temporären Projekt und prüft CommonJS, ES-Module und die Beispielbefehle, ohne einen seriellen Port zu öffnen. Falls für Ihre Plattform keine vorkompilierte serielle Anbindung verfügbar ist, benötigen Sie möglicherweise native Build-Werkzeuge.
 
-[MIT](../../../../../host/servo-driver/LICENSE), Copyright 2026 STS32XX-Firmware Mitwirkende. Diese Lizenz deckt dieses Treiberverzeichnis ab, einschließlich Beispiele und Tests. Sie lizenziert Firmware oder Herstellercode nicht anderswo im Repository. Abhängigkeiten behalten ihre eigenen Lizenzen.
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE), Copyright 2026 STS32XX-Firmware Mitwirkende. Diese Lizenz deckt dieses Treiberverzeichnis ab, einschließlich Beispiele und Tests. Sie lizenziert Firmware oder Herstellercode nicht anderswo im Repository. Abhängigkeiten behalten ihre eigenen Lizenzen.
 <!-- /translated-content -->

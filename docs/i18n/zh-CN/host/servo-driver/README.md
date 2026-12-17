@@ -17,36 +17,22 @@
 <a id="install"></a>
 ## 安装
 
-从这个存储库：
-
 ```sh
-npm ci
-npm run test:driver
-npm pack --workspace sts32xx-servo-driver --pack-destination /tmp
+npm install sts32xx-servo-driver
 ```
 
-在另一个 Node.js 项目中，安装最后一个命令生成的存档：
-
-```sh
-npm install /tmp/sts32xx-servo-driver-0.1.0.tgz
-```
-
-这无需发布到 npm 注册表即可工作。该存档包含库、示例、README 和许可证。通过npm安装串行依赖项；不包括固件、日志和测试结果。
-
-通用JS：
+CommonJS
 
 ```js
 const { StsServo } = require('sts32xx-servo-driver');
 ```
 
-ES模块：
+ESM
 
 ```js
 import driver from 'sts32xx-servo-driver';
 const { StsServo } = driver;
 ```
-
-现有的存储库工具可以继续直接导入`host/servo-driver`。使用包的主要导出；内部文件路径不是其公共API的一部分。
 
 <a id="connect-and-read"></a>
 ## 连接并阅读
@@ -106,7 +92,7 @@ await servo.bus.write(id, { targetPosition: 2048 },
   { timeoutMs: 100, rejectOnAlarm: true });
 ```
 
-传统目标写入可以自动启用扭矩，具体取决于保存的设置。持久写入可以更改校准、限制或增益。更改设置之前禁用扭矩。设置API保护ID、波特率和response-level更改；使用存储库中的[设置CLI](../../tools/settings/README.md)来获得完整的backup/restore。恢复出厂设置、reset-template和校准命令通过`servo.protocol`公开；仅当需要进行这些更改时才调用它们。
+传统目标写入可以自动启用扭矩，具体取决于保存的设置。持久写入可以更改校准、限制或增益。更改设置之前禁用扭矩。设置API保护ID、波特率和response-level更改；使用存储库中的[设置CLI](https://github.com/roboninecom/STS32XX-Firmware/blob/main/tools/settings/README.md)来获得完整的backup/restore。恢复出厂设置、reset-template和校准命令通过`servo.protocol`公开；仅当需要进行这些更改时才调用它们。
 
 <a id="v9-control-lifecycle"></a>
 ## v9 控制生命周期
@@ -137,7 +123,7 @@ await servo.arm.updateGravity(id,
   { session, sequence: 1, gravityEffort: -20 }, options);
 ```
 
-此片段显示了调用； [完整的运动示例](../../../../../host/servo-driver/examples/v9-move.js)包括验证、就绪轮询、验收检查和torque-off清理。如果禁用写入确认，则旧写入需要 `expectResponse: false` 和读回验证。完整的示例会自动处理此问题。
+此片段显示了调用； [完整的运动示例](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/examples/v9-move.js)包括验证、就绪轮询、验收检查和torque-off清理。如果禁用写入确认，则旧写入需要 `expectResponse: false` 和读回验证。完整的示例会自动处理此问题。
 
 固件保留最后一个目标并保留最新的重力作用，直到更换或禁用扭矩。没有心跳、命令超时或重力到期。 **关闭串行连接不会停止或释放电机。** 选择应用程序清理以适应机制；释放负载的手臂可能会使其掉落。传感器和电机保护在固件中保持活动状态。
 
@@ -227,12 +213,12 @@ node examples/v9-move.js /dev/cu.usbmodemYOUR_ADAPTER 2 2048 100 /path/to/config
 从存储库根目录：
 
 ```sh
+npm ci
 npm run test:driver
 npm run test:driver-package
-npm test
 ```
 
-测试使用假传输并且不打开串行端口。包检查使用来自 `npm ci` 的 npm 缓存依赖项将实际存档安装在临时项目中，并验证 CommonJS/ESM 导入和示例入口点。它不发布包。如果 serial-port 绑定对于操作系统和 CPU 不可用，生产安装可能需要本机构建工具。
+测试使用模拟通信。软件包检查会在临时项目中安装压缩包，验证 CommonJS、ES 模块和示例命令，整个过程不会打开串口。如果平台没有可用的预编译串口模块，安装时可能需要本地编译工具。
 
-[MIT](../../../../../host/servo-driver/LICENSE)，版权2026STS32XX-Firmware贡献者。该许可证涵盖该驱动程序目录，包括示例和测试。它不会重新许可存储库中其他位置的固件或供应商代码。依赖项保留自己的许可证。
+[MIT](https://github.com/roboninecom/STS32XX-Firmware/blob/main/host/servo-driver/LICENSE)，版权2026STS32XX-Firmware贡献者。该许可证涵盖该驱动程序目录，包括示例和测试。它不会重新许可存储库中其他位置的固件或供应商代码。依赖项保留自己的许可证。
 <!-- /translated-content -->
