@@ -155,13 +155,44 @@ for (const fail of [false, true]) test(`${fail ? 'fault' : 'normal stop'} during
   assert.equal(targets(r).length, 1); assert.equal(torqueOff(r).length, fail ? 1 : 0);
 });
 
-test('arrival timeout turns off every prepared motor', async () => {
+test('planner timeout names the moving motor and turns off every prepared motor', async () => {
   const config = configuration(); delete config.joints; config.profiles[2] = profile;
   const r = rig(poses([1500], [1, 2]), config);
   const feedback = r.follower.arm.feedback;
-  r.follower.arm.feedback = async id => ({ ...await feedback(id), measuredPositionQ8: 1000 * 256 });
-  await r.controller.preflight(); await assert.rejects(r.controller.run(), /arrival timeout/);
+  r.follower.arm.feedback = async id => ({ ...await feedback(id), running: targets(r).length > 0 && id === 2 });
+  await r.controller.preflight(); await assert.rejects(r.controller.run(), /planner timeout at frame 0: motors 2/);
   assert.deepEqual(torqueOff(r).map(t => t.id), [1, 2]);
+});
+
+test('unreachable positions advance after planner completion and hold, reporting fresh signed errors', async () => {
+  const config = configuration(); delete config.joints; config.profiles[2] = profile;
+  config.replay.holdMs = 200; // Longer than the planner timeout: hold is independent.
+  const r = rig(poses([1500, 2000], [1, 2]), config), reports = [];
+  const feedback = r.follower.arm.feedback;
+  r.follower.arm.feedback = async id => {
+    const sample = await feedback(id), last = targets(r).filter(t => t.id === id).at(-1);
+    if (!last) return sample;
+    const elapsed = r.controller.clock() - last.at;
+    return { ...sample, running: elapsed < (id === 2 ? 40 : 0),
+      measuredPositionQ8: (last.position + (id === 1 ? -25 : elapsed >= 240 ? 30 : 50)) * 256 };
+  };
+  await r.controller.preflight(); await r.controller.run({ onPose: result => reports.push(result) });
+  assert.equal(reports.length, 2);
+  for (const report of reports) {
+    assert.deepEqual(report.motors.map(m => [m.id, m.errorCounts, m.withinTolerance]), [[1, 25, false], [2, -30, false]]);
+    const sent = targets(r).filter(t => t.id === 1)[report.replay.index];
+    assert(report.timestamp - sent.at >= 240);
+    assert(report.timestamp - sent.at < 300);
+  }
+  assert.equal(targets(r).length, 4); assert.equal(torqueOff(r).length, 0);
+});
+
+test('recorded session finishes with residual error and reports the final frame', async () => {
+  const config = configuration(), r = rig(session(config), config), reports = [];
+  await r.controller.preflight();
+  await r.controller.run({ onFrame: () => { r.motors.get(1).position -= 25; }, onPose: result => reports.push(result) });
+  assert.equal(reports.length, 1); assert.equal(reports[0].replay.index, 1);
+  assert.equal(reports[0].motors[0].errorCounts, 25); assert.equal(torqueOff(r).length, 0);
 });
 
 test('arrival waits for planner completion even when measured position is within tolerance', async () => {
@@ -213,6 +244,19 @@ test('replay CLI accepts only a follower and preview opens no leader or motor co
   assert.deepEqual(r.calls.map(c => c.type), ['open', 'close']);
   assert.equal(logs.find(e => e.type === 'preflight').replay.kind, 'poses');
   assert.equal(r.follower.listenerCount('disconnect'), 0);
+});
+
+test('replay session logs and prints pose errors without failing the run', async () => {
+  const r = rig(), logs = [], output = [];
+  const feedback = r.follower.arm.feedback;
+  r.follower.arm.feedback = async id => ({ ...await feedback(id), measuredPositionQ8: 1000 * 256 });
+  await run(r.config, { move: true, source: r.replay, createServo: () => r.follower,
+    createController: () => r.controller, output: line => output.push(line),
+    createLog: async () => ({ filename: 'test', write: async event => logs.push(event), close: async () => {} }) });
+  assert.deepEqual(logs.filter(e => e.type === 'pose-result').map(e => e.motors[0].errorCounts), [500, 1000]);
+  assert.equal(logs.at(-1).type, 'stopped');
+  assert(output.some(line => line.includes('pose-1') && line.includes('M1: 500.0 (outside tolerance)')));
+  assert.equal(torqueOff(r).length, 0);
 });
 
 test('one replay command accepts pose and session files with a read-only default', () => {

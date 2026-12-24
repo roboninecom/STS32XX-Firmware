@@ -70,6 +70,11 @@ async function run(config, { move = false, source, createSource, gravity, signal
           shouldStop: () => config.durationMs !== undefined && Date.now() - started >= config.durationMs,
           onTelemetry: sample => log.write({ type: 'telemetry', ...sample }),
           onCommand: frame => log.write({ type: 'command', ...frame }),
+          onPose: async result => {
+            await log.write({ type: 'pose-result', ...result });
+            const errors = result.motors.map(m => `M${m.id}: ${m.errorCounts.toFixed(1)}${m.withinTolerance ? '' : ' (outside tolerance)'}`);
+            output(`${result.replay.name ?? `Frame ${result.replay.index}`} — position error in counts (target − measured): ${errors.join(', ')}`);
+          },
           onFrame: async frame => {
             await log.write({ type: 'frame', ...frame });
             if (Date.now() - lastReport >= 1000) { output(JSON.stringify({ type: 'frame', ...frame })); lastReport = Date.now(); }
