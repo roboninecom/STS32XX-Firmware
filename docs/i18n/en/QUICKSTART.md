@@ -12,11 +12,12 @@
 
 <a id="1-install"></a>
 <a id="test-an-so-101-or-so-102"></a>
-## Test an SO-101 or SO-102
+<a id="1-install-and-connect"></a>
+## 1. Install and connect
 
-Both arms use the same first test on factory firmware or custom v9. You need Node.js 20+ and a calibrated arm with IDs 1–6 at 1 Mbaud. No flashing, Python or configuration edits are needed.
+For SO-101 and SO-102, use Node.js 20+, motor IDs 1–6 and a bus speed of 1 Mbaud.
 
-**Connect.** From the repository root on macOS or Linux, replace `/dev/ttyUSB0` with your adapter path (for example, `/dev/cu.usbmodemYOUR_ADAPTER` on macOS).
+From the repository root on macOS or Linux, replace `/dev/ttyUSB0` with your adapter path (for example, `/dev/cu.usbmodemYOUR_ADAPTER` on macOS).
 
 ```sh
 npm ci
@@ -24,57 +25,14 @@ export SERVO_PORT=/dev/ttyUSB0
 npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-Check that IDs 1–6 appear with no alarms. If you only want to check the connection, stop here. If needed, [calibrate the arm](#calibrate-joint-offsets-and-limits) before recording.
-
-<a id="5-record-and-replay-poses"></a>
-**Record two nearby poses.** Support the arm before pressing Enter to release torque. Press Enter again to save the first pose, move one joint slightly by hand, hold still and press Enter to save the second. Type `done` and press Enter. Torque stays off.
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
-```
-
-**Preview.** Set `POSES` to the file path printed by the recorder. This command reads the motors and shows the targets for both poses without moving the arm.
-
-```sh
-POSES="tools/poses/recordings/your-file.json"
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
-```
-
-**Try the motion.** Check the targets and clear the path back to the first pose. Keep the arm supported and hands clear. Legacy replay briefly releases torque during setup and uses the motors’ saved PID settings.
-
-```sh
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
-```
-
-The arm moves to the first pose, then the second. **It stays powered at the last pose.** Ctrl+C during legacy replay attempts to release torque.
-
-<a id="6-enable-gravity-compensation"></a>
-<a id="try-the-v9-arm-profiles"></a>
-## Try the v9 arm profiles
-
-Use the same recording and port. Choose **one** preview for your arm. Both profiles require custom firmware v9, an upright arm and an empty gripper.
-
-**SO-101** (1000 counts/s). Motor 1 can oscillate and motor 2 can move off target.
-
-```sh
-npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
-```
-
-**SO-102** (2000 counts/s). This faster profile still needs hardware validation.
-
-```sh
-npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
-```
-
-Both [profiles](host/arm-control/profiles/README.md) compensate for gravity on motors 2–4. Replay checks the encoder calibration automatically. If it differs, use legacy replay or fit a matching [gravity model](host/arm-control/README.md). Never copy another arm’s offsets.
-
-Only append `--run` after checking the preview and validating the profile for your arm. Motion starts from the current position. **Completion and Ctrl+C leave the motors holding.** Ctrl+C is not an emergency stop.
-
-For custom setups, [replay.example.json](../../../tools/poses/replay.example.json) is a generic single-motor example. See [replay settings](tools/poses/README.md#replay-poses).
+Check that all six IDs appear without alarms before continuing.
 
 <a id="2-back-up-and-flash"></a>
 <a id="back-up-and-flash"></a>
-## Back up and flash
+<a id="2-back-up-and-flash-v9"></a>
+## 2. Back up and flash v9
+
+Skip this step if all six motors already run custom firmware v9.
 
 Only follow this section to install custom firmware on GD32F130-based STS TTL servos. Use the adapter set above and Python 3.10+. The example targets ID 1.
 
@@ -104,7 +62,9 @@ To return to factory firmware, extract the **factory firmware ZIP** into a separ
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
 <a id="calibrate-joint-offsets-and-limits"></a>
-## Calibrate joint offsets and limits
+## 3. Calibrate joint offsets and limits
+
+Skip this step if the arm’s calibration is still valid.
 
 For an uncalibrated SO-101 or SO-102, select all six motors.
 
@@ -123,6 +83,66 @@ For other setups, change the IDs or omit `--ids` to use all discovered motors (u
    Review the live table and press **Enter** to save limits.
 
 Support the mechanism throughout; do not force stops. Torque remains off. The file is updated automatically and motor backups are retained. If the second step fails, the first step's offsets remain saved: finish calibration before enabling motion. The measured midpoint does not replace the captured reference. 2048 is only an encoder reference; it does not establish a physical angle for simulation or gravity. See [choosing the reference pose](tools/settings/README.md#choose-the-reference-pose). Do this before recording poses or fitting gravity compensation. Existing arms with verified calibration do not need recalibration after a settings-preserving flash.
+
+<a id="5-record-and-replay-poses"></a>
+<a id="4-record-two-nearby-poses"></a>
+## 4. Record two nearby poses
+
+Support the arm before pressing Enter to release torque. Press Enter again to save the first pose, move one joint slightly by hand, hold still and press Enter to save the second. Type `done` and press Enter. Torque stays off.
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+Set `POSES` to the file path printed by the recorder.
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+```
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+<a id="5-replay-with-the-v9-profile"></a>
+## 5. Replay with the v9 profile
+
+With the arm upright and the gripper empty, preview **one** profile for your model. The preview checks all six motors without moving them.
+
+**SO-101** (1000 counts/s). Motor 1 can oscillate and motor 2 can move off target.
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102** (2000 counts/s). This faster profile still needs hardware validation.
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+Both [profiles](host/arm-control/profiles/README.md) compensate for gravity on motors 2–4. Replay checks the encoder calibration automatically. If it differs, use legacy replay or fit a matching [gravity model](host/arm-control/README.md). Never copy another arm’s offsets.
+
+Before starting motion, support the arm, clear the path to both poses and keep hands away.
+
+Only append `--run` after checking the preview and validating the profile for your arm. Motion starts from the current position. **Completion and Ctrl+C leave the motors holding.** Ctrl+C is not an emergency stop.
+
+For custom setups, [replay.example.json](../../../tools/poses/replay.example.json) is a generic single-motor example. See [replay settings](tools/poses/README.md#replay-poses).
+
+<a id="6-optional-comparison-with-legacy-replay"></a>
+## 6. Optional comparison with legacy replay
+
+Use the same recording to compare the motors’ saved PID settings without gravity compensation. This works on factory firmware and custom v9. Preview first.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**Try the motion.** Check the targets and clear the path back to the first pose. Keep the arm supported and hands clear. Legacy replay briefly releases torque during setup and uses the motors’ saved PID settings.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+The arm moves to the first pose, then the second. **It stays powered at the last pose.** Ctrl+C during legacy replay attempts to release torque.
 
 <a id="4-check-communication"></a>
 <a id="optional-communication-checks"></a>
