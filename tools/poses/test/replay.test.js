@@ -269,6 +269,21 @@ test('one replay command accepts pose and session files with a read-only default
   assert.throws(() => parse(['config.json', '--replay', 'file']));
 });
 
+test('bundled replay profiles load six motors and require an explicit port', async () => {
+  const { loadConfiguration } = require('../../../host/arm-control/configuration');
+  for (const model of ['so101', 'so102']) {
+    const args = [model, 'poses.json'];
+    const preview = parse([...args, '--port', '/dev/test']);
+    assert.equal(preview.port, '/dev/test');
+    assert.equal(preview.move, false);
+    assert.equal(parse([...args, '--run', '--port', 'COM4']).move, true);
+    const config = await loadConfiguration(preview.filename);
+    assert.deepEqual(Object.keys(config.profiles), ['1', '2', '3', '4', '5', '6']);
+    for (const flags of [[], ['--port'], ['--port', ''], ['--port', '--run'], ['--port', 'a', '--port', 'b']])
+      assert.throws(() => parse([...args, ...flags]));
+  }
+});
+
 test('ordinary transport time fits inside recorded spacing instead of accumulating drift', async () => {
   const config = configuration(), r = rig(session(config, [0, 100, 200].map(timestamp => ({ timestamp, positions: { 1: 1500 } }))), config);
   const send = r.follower.protocol.armCommand;
