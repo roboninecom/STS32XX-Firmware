@@ -12,11 +12,12 @@
 
 <a id="1-install"></a>
 <a id="test-an-so-101-or-so-102"></a>
-## 测试 SO-101 或 SO-102
+<a id="1-install-and-connect"></a>
+## 1. 安装和连接
 
-两款机械臂的首次测试步骤相同，适用于原厂固件和自定义固件 v9。需要 Node.js 20+ 和已校准的机械臂，电机 ID 为 1–6，波特率为 1 Mbaud。无需刷写固件、安装 Python 或修改配置。
+SO-101 和 SO-102 均需使用 Node.js 20+，电机 ID 为 1–6，总线波特率为 1 Mbaud。
 
-**连接。** 在 macOS 或 Linux 上，从仓库根目录运行以下命令。将 `/dev/ttyUSB0` 换成适配器的实际路径，例如 macOS 上的 `/dev/cu.usbmodemYOUR_ADAPTER`。
+在 macOS 或 Linux 上，从仓库根目录运行以下命令。将 `/dev/ttyUSB0` 换成适配器的实际路径，例如 macOS 上的 `/dev/cu.usbmodemYOUR_ADAPTER`。
 
 ```sh
 npm ci
@@ -24,57 +25,14 @@ export SERVO_PORT=/dev/ttyUSB0
 npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-确认能看到 ID 1–6 且没有报警。如果只想检查连接，到这里即可。如有需要，请在录制前[校准机械臂](#calibrate-joint-offsets-and-limits)。
-
-<a id="5-record-and-replay-poses"></a>
-**录制两个相近的姿态。** 先撑稳机械臂，再按 Enter 关闭扭矩。再次按 Enter 保存第一个姿态。用手轻轻移动一个关节，保持静止，按 Enter 保存第二个姿态。输入 `done` 并按 Enter。扭矩将保持关闭。
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
-```
-
-**预览。** 将 `POSES` 设为录制工具显示的文件路径。这条命令读取电机数据并显示两个姿态的目标位置，不会移动机械臂。
-
-```sh
-POSES="tools/poses/recordings/your-file.json"
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
-```
-
-**测试运动。** 核对目标位置，清空返回第一个姿态的路径。保持机械臂有支撑，双手远离运动范围。传统模式回放在准备期间会短暂关闭扭矩，并使用电机中保存的 PID 参数。
-
-```sh
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
-```
-
-机械臂先移动到第一个姿态，再移动到第二个姿态。**电机保持通电并维持最后一个姿态。** 在传统模式下，按 Ctrl+C 会尝试关闭扭矩。
-
-<a id="6-enable-gravity-compensation"></a>
-<a id="try-the-v9-arm-profiles"></a>
-## 试用 v9 机械臂配置
-
-使用同一份录制文件和同一端口。根据机械臂型号**只选一条**预览命令。两种配置都要求使用自定义固件 v9，机械臂竖直安装，夹爪空载。
-
-**SO-101**（1000 计数/秒）。电机 1 可能振荡，电机 2 可能偏离目标位置。
-
-```sh
-npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
-```
-
-**SO-102**（2000 计数/秒）。这套速度较快的配置仍需在实机上验证。
-
-```sh
-npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
-```
-
-两套[配置](host/arm-control/profiles/README.md)都对电机 2–4 进行重力补偿。回放工具会自动核对编码器校准参数。若不匹配，请使用传统模式回放或拟合适用的[重力模型](host/arm-control/README.md)。切勿复制其他机械臂的偏移量。
-
-核对预览结果并在自己的机械臂上验证配置后，才能添加 `--run`。运动从当前位置开始。**正常结束或按 Ctrl+C 后，电机仍会保持当前位置。** Ctrl+C 不能代替急停。
-
-对于自定义配置，可参考通用的单电机示例 [replay.example.json](../../../tools/poses/replay.example.json)。详见[回放设置](tools/poses/README.md#replay-poses)。
+确认六个 ID 均已显示且没有报警，再继续操作。
 
 <a id="2-back-up-and-flash"></a>
 <a id="back-up-and-flash"></a>
-## 备份和刷写固件
+<a id="2-back-up-and-flash-v9"></a>
+## 2. 备份并刷写 v9
+
+如果六个电机均已安装自定义固件 v9，请跳过此步。
 
 仅在为基于 GD32F130 的 STS TTL 舵机安装自定义固件时执行本节步骤。使用上面指定的适配器和 Python 3.10+。示例针对 ID 1。
 
@@ -104,7 +62,9 @@ tools/flash/.venv/bin/python tools/flash/flash.py flash \
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
 <a id="calibrate-joint-offsets-and-limits"></a>
-## 校准关节偏移量和限位
+## 3. 校准关节偏移量和限位
+
+如果机械臂的校准仍然有效，请跳过此步。
 
 对于尚未校准的 SO-101 或 SO-102，请选择全部六个电机。
 
@@ -119,6 +79,66 @@ npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3,4,5,6 \
 2. 逐一将选定的关节从一端移到另一端，在两端分别短暂停留。检查实时数据表，按 **Enter** 保存限位。
 
 全程撑稳机构，不要用力顶住机械限位。扭矩保持关闭。文件会自动更新，电机设置的备份会保留。即使第二步失败，第一步保存的偏移量仍然有效。请先完成校准，再启用运动。实测行程中点不能替代已记录的参考姿态。2048 只是编码器的参考读数，不能用来确定仿真或重力补偿所需的物理角度。请参阅[如何选择参考姿态](tools/settings/README.md#choose-the-reference-pose)。请在录制姿态或拟合重力补偿模型之前完成校准。如果刷写固件时保留了设置，已验证校准结果的机械臂无需重新校准。
+
+<a id="5-record-and-replay-poses"></a>
+<a id="4-record-two-nearby-poses"></a>
+## 4. 录制两个相近的姿态
+
+先撑稳机械臂，再按 Enter 关闭扭矩。再次按 Enter 保存第一个姿态。用手轻轻移动一个关节，保持静止，按 Enter 保存第二个姿态。输入 `done` 并按 Enter。扭矩将保持关闭。
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+将 `POSES` 设为录制工具显示的文件路径。
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+```
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+<a id="5-replay-with-the-v9-profile"></a>
+## 5. 使用 v9 配置回放
+
+确保机械臂竖直安装、夹爪空载。根据型号**只选一个**配置进行预览。预览会检查全部六个电机，不会触发运动。
+
+**SO-101**（1000 计数/秒）。电机 1 可能振荡，电机 2 可能偏离目标位置。
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102**（2000 计数/秒）。这套速度较快的配置仍需在实机上验证。
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+两套[配置](host/arm-control/profiles/README.md)都对电机 2–4 进行重力补偿。回放工具会自动核对编码器校准参数。若不匹配，请使用传统模式回放或拟合适用的[重力模型](host/arm-control/README.md)。切勿复制其他机械臂的偏移量。
+
+启动运动前，撑稳机械臂，清空通往两个姿态的路径，双手远离运动范围。
+
+核对预览结果并在自己的机械臂上验证配置后，才能添加 `--run`。运动从当前位置开始。**正常结束或按 Ctrl+C 后，电机仍会保持当前位置。** Ctrl+C 不能代替急停。
+
+对于自定义配置，可参考通用的单电机示例 [replay.example.json](../../../tools/poses/replay.example.json)。详见[回放设置](tools/poses/README.md#replay-poses)。
+
+<a id="6-optional-comparison-with-legacy-replay"></a>
+## 6. 可选：与传统模式回放对比
+
+使用同一份录制文件，对比电机中保存的 PID 设置在无重力补偿时的效果。原厂固件和自定义固件 v9 均支持此模式。请先预览。
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**测试运动。** 核对目标位置，清空返回第一个姿态的路径。保持机械臂有支撑，双手远离运动范围。传统模式回放在准备期间会短暂关闭扭矩，并使用电机中保存的 PID 参数。
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+机械臂先移动到第一个姿态，再移动到第二个姿态。**电机保持通电并维持最后一个姿态。** 在传统模式下，按 Ctrl+C 会尝试关闭扭矩。
 
 <a id="4-check-communication"></a>
 <a id="optional-communication-checks"></a>

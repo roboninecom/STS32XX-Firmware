@@ -12,11 +12,12 @@
 
 <a id="1-install"></a>
 <a id="test-an-so-101-or-so-102"></a>
-## Probar un SO-101 o SO-102
+<a id="1-install-and-connect"></a>
+## 1. Instalación y conexión
 
-La primera prueba es igual para ambos brazos con el firmware de fábrica o el personalizado v9. Necesitas Node.js 20+ y un brazo calibrado con los ID 1–6 a 1 Mbaudio. Puedes empezar sin instalar Python, cambiar el firmware ni editar la configuración.
+Para el SO-101 y el SO-102, usa Node.js 20+, motores con los ID 1–6 y una velocidad de bus de 1 Mbaudio.
 
-**Conexión.** Desde la raíz del repositorio en macOS o Linux, sustituye `/dev/ttyUSB0` por la ruta del adaptador, por ejemplo `/dev/cu.usbmodemYOUR_ADAPTER` en macOS.
+Desde la raíz del repositorio en macOS o Linux, sustituye `/dev/ttyUSB0` por la ruta del adaptador, por ejemplo `/dev/cu.usbmodemYOUR_ADAPTER` en macOS.
 
 ```sh
 npm ci
@@ -24,57 +25,14 @@ export SERVO_PORT=/dev/ttyUSB0
 npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-Comprueba que aparezcan los ID 1–6 sin alarmas. Si solo quieres verificar la conexión, termina aquí. Si hace falta, [calibra el brazo](#calibrate-joint-offsets-and-limits) antes de grabar.
-
-<a id="5-record-and-replay-poses"></a>
-**Graba dos poses cercanas.** Apoya el brazo antes de pulsar Intro para desactivar el par. Pulsa Intro de nuevo para guardar la primera pose. Mueve un poco una articulación a mano, mantenla quieta y pulsa Intro para guardar la segunda. Escribe `done` y pulsa Intro. El par seguirá desactivado.
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
-```
-
-**Vista previa.** Asigna a `POSES` la ruta del archivo que muestra la herramienta de grabación. El comando lee los motores y muestra los objetivos de ambas poses sin mover el brazo.
-
-```sh
-POSES="tools/poses/recordings/your-file.json"
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
-```
-
-**Prueba de movimiento.** Comprueba los objetivos y despeja el recorrido de vuelta a la primera pose. Mantén el brazo apoyado y las manos alejadas. El modo clásico desactiva brevemente el par durante la preparación y usa los ajustes PID guardados en los motores.
-
-```sh
-npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
-```
-
-El brazo pasa a la primera pose y luego a la segunda. **Los motores siguen activos y mantienen la última pose.** En el modo clásico, Ctrl+C intenta desactivar el par.
-
-<a id="6-enable-gravity-compensation"></a>
-<a id="try-the-v9-arm-profiles"></a>
-## Probar los perfiles de brazo para v9
-
-Usa la misma grabación y el mismo puerto. Elige **una** vista previa para tu brazo. Ambos perfiles requieren el firmware personalizado v9, el brazo montado en vertical y la pinza vacía.
-
-**SO-101** (1000 cuentas/s). El motor 1 puede oscilar y el motor 2 puede desviarse del objetivo.
-
-```sh
-npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
-```
-
-**SO-102** (2000 cuentas/s). Este perfil más rápido aún requiere validación en hardware.
-
-```sh
-npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
-```
-
-Ambos [perfiles](host/arm-control/profiles/README.md) compensan la gravedad en los motores 2–4. La reproducción comprueba automáticamente la calibración de los codificadores. Si no coincide, usa el modo clásico o ajusta un [modelo de gravedad](host/arm-control/README.md) adecuado. Nunca copies los desplazamientos de otro brazo.
-
-Añade `--run` solo después de revisar la vista previa y validar el perfil para tu brazo. El movimiento comienza en la posición actual. **Al finalizar o pulsar Ctrl+C, los motores mantienen la posición.** Ctrl+C no es una parada de emergencia.
-
-Para otras configuraciones, [replay.example.json](../../../tools/poses/replay.example.json) ofrece un ejemplo genérico de un solo motor. Consulta los [ajustes de reproducción](tools/poses/README.md#replay-poses).
+Comprueba que aparezcan los seis ID sin alarmas antes de continuar.
 
 <a id="2-back-up-and-flash"></a>
 <a id="back-up-and-flash"></a>
-## Copia de seguridad e instalación del firmware
+<a id="2-back-up-and-flash-v9"></a>
+## 2. Copia de seguridad e instalación de v9
+
+Omite este paso si los seis motores ya tienen el firmware personalizado v9.
 
 Sigue esta sección solo para instalar el firmware personalizado en servos STS TTL basados en GD32F130. Usa el adaptador indicado arriba y Python 3.10+. El ejemplo utiliza el ID 1.
 
@@ -104,7 +62,9 @@ Para volver al firmware de fábrica, extrae el **ZIP del firmware de fábrica** 
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
 <a id="calibrate-joint-offsets-and-limits"></a>
-## Calibrar los desplazamientos y límites de las articulaciones
+## 3. Calibrar los desplazamientos y límites de las articulaciones
+
+Omite este paso si la calibración del brazo sigue siendo válida.
 
 Para un SO-101 o SO-102 sin calibrar, selecciona los seis motores.
 
@@ -119,6 +79,66 @@ Para otras configuraciones, cambia los ID u omite `--ids` para usar todos los mo
 2. Mueve cada articulación seleccionada de un extremo al otro y haz una breve pausa en ambos extremos. Revisa la tabla en tiempo real y pulsa **Intro** para guardar los límites.
 
 Sostén el mecanismo durante todo el proceso y no fuerces los topes. El par sigue desactivado. El archivo se actualiza automáticamente y se conservan las copias de seguridad de los motores. Si falla el segundo paso, se conservan los desplazamientos del primero. Termina la calibración antes de activar el movimiento. El punto medio medido no sustituye la referencia registrada. El valor 2048 solo es una referencia del codificador y no define un ángulo físico para la simulación ni la compensación de gravedad. Consulta [cómo elegir la pose de referencia](tools/settings/README.md#choose-the-reference-pose). Calibra antes de grabar poses o ajustar la compensación de gravedad. Si la instalación del firmware conserva los ajustes, los brazos con calibración verificada no requieren otra calibración.
+
+<a id="5-record-and-replay-poses"></a>
+<a id="4-record-two-nearby-poses"></a>
+## 4. Graba dos poses cercanas
+
+Apoya el brazo antes de pulsar Intro para desactivar el par. Pulsa Intro de nuevo para guardar la primera pose. Mueve un poco una articulación a mano, mantenla quieta y pulsa Intro para guardar la segunda. Escribe `done` y pulsa Intro. El par seguirá desactivado.
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+Asigna a `POSES` la ruta del archivo que muestra la herramienta de grabación.
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+```
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+<a id="5-replay-with-the-v9-profile"></a>
+## 5. Reproducción con el perfil v9
+
+Con el brazo en vertical y la pinza vacía, elige **un solo** perfil para tu modelo. La vista previa comprueba los seis motores sin moverlos.
+
+**SO-101** (1000 cuentas/s). El motor 1 puede oscilar y el motor 2 puede desviarse del objetivo.
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102** (2000 cuentas/s). Este perfil más rápido aún requiere validación en hardware.
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+Ambos [perfiles](host/arm-control/profiles/README.md) compensan la gravedad en los motores 2–4. La reproducción comprueba automáticamente la calibración de los codificadores. Si no coincide, usa el modo clásico o ajusta un [modelo de gravedad](host/arm-control/README.md) adecuado. Nunca copies los desplazamientos de otro brazo.
+
+Antes de iniciar el movimiento, apoya el brazo, despeja el recorrido hacia ambas poses y mantén las manos alejadas.
+
+Añade `--run` solo después de revisar la vista previa y validar el perfil para tu brazo. El movimiento comienza en la posición actual. **Al finalizar o pulsar Ctrl+C, los motores mantienen la posición.** Ctrl+C no es una parada de emergencia.
+
+Para otras configuraciones, [replay.example.json](../../../tools/poses/replay.example.json) ofrece un ejemplo genérico de un solo motor. Consulta los [ajustes de reproducción](tools/poses/README.md#replay-poses).
+
+<a id="6-optional-comparison-with-legacy-replay"></a>
+## 6. Comparación opcional con el modo clásico
+
+Usa la misma grabación para comparar los ajustes PID guardados en los motores sin compensación de gravedad. Funciona con el firmware de fábrica y el personalizado v9. Empieza con la vista previa.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**Prueba de movimiento.** Comprueba los objetivos y despeja el recorrido de vuelta a la primera pose. Mantén el brazo apoyado y las manos alejadas. El modo clásico desactiva brevemente el par durante la preparación y usa los ajustes PID guardados en los motores.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+El brazo pasa a la primera pose y luego a la segunda. **Los motores siguen activos y mantienen la última pose.** En el modo clásico, Ctrl+C intenta desactivar el par.
 
 <a id="4-check-communication"></a>
 <a id="optional-communication-checks"></a>
