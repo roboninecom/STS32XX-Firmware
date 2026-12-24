@@ -10,29 +10,82 @@
 <a id="quick-start"></a>
 # Início rápido
 
-Para servos GD32F130-based STS TTL. Os comandos abaixo usam a sintaxe do shell macOS/Linux e são executados a partir da raiz do repositório. As ferramentas de movimento de extensão requerem firmware v9; A reprodução herdada também suporta firmware de fábrica.
-
 <a id="1-install"></a>
-## 1. Instalar
+<a id="test-an-so-101-or-so-102"></a>
+## Testar um SO-101 ou SO-102
 
-Instale Node.js 20+ e Python 3.10+; o visualizador de simulação opcional precisa do Python 3.12.
+O primeiro teste é igual para os dois braços com o firmware de fábrica ou o personalizado v9. Você precisa do Node.js 20+ e de um braço calibrado com os IDs 1–6 a 1 Mbaud. Não é preciso instalar o Python, gravar o firmware nem editar configurações.
+
+**Conexão.** Na raiz do repositório no macOS ou Linux, substitua `/dev/ttyUSB0` pelo caminho do adaptador, por exemplo `/dev/cu.usbmodemYOUR_ADAPTER` no macOS.
 
 ```sh
 npm ci
-python3 -m venv tools/flash/.venv
-tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
-export SERVO_PORT=/dev/cu.usbmodemYOUR_ADAPTER
+export SERVO_PORT=/dev/ttyUSB0
+npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-Substitua a porta pela sua, como `/dev/ttyUSB0` no Linux. Os exemplos usam motor ID **1** e baud **1000000**; ajuste-os para combinar com seu servo.
+Confira se os IDs 1–6 aparecem sem alarmes. Se quiser apenas testar a conexão, pode parar aqui. Se necessário, [calibre o braço](#calibrate-joint-offsets-and-limits) antes de gravar.
+
+<a id="5-record-and-replay-poses"></a>
+**Grave duas poses próximas.** Apoie o braço antes de pressionar Enter para desativar o torque. Pressione Enter novamente para salvar a primeira pose. Mova levemente uma articulação à mão, mantenha o braço parado e pressione Enter para salvar a segunda. Digite `done` e pressione Enter. O torque continua desativado.
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+**Prévia.** Atribua a `POSES` o caminho do arquivo exibido pelo gravador. O comando lê os motores e mostra os alvos das duas poses sem mover o braço.
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**Teste de movimento.** Confira os alvos e desobstrua o caminho de volta à primeira pose. Deixe o braço apoiado e mantenha as mãos afastadas. A reprodução no modo legado desativa brevemente o torque durante a preparação e usa os ajustes PID salvos nos motores.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+O braço vai para a primeira pose e depois para a segunda. **Os motores permanecem ligados e mantêm a última pose.** No modo legado, Ctrl+C tenta desativar o torque.
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+## Testar os perfis de braço da v9
+
+Use a mesma gravação e a mesma porta. Escolha **uma** prévia para o seu braço. Os dois perfis exigem o firmware personalizado v9, o braço montado na vertical e a garra vazia.
+
+**SO-101** (1000 contagens/s). O motor 1 pode oscilar e o motor 2 pode se afastar do alvo.
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102** (2000 contagens/s). Esse perfil mais rápido ainda precisa de validação no equipamento.
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+Os dois [perfis](host/arm-control/profiles/README.md) compensam a gravidade nos motores 2–4. A reprodução verifica automaticamente a calibração dos encoders. Se houver divergência, use o modo legado ou ajuste um [modelo de gravidade](host/arm-control/README.md) adequado. Nunca copie os deslocamentos de outro braço.
+
+Acrescente `--run` somente depois de conferir a prévia e validar o perfil para o seu braço. O movimento começa na posição atual. **Ao concluir ou pressionar Ctrl+C, os motores mantêm a posição.** Ctrl+C não é uma parada de emergência.
+
+Para outras configurações, [replay.example.json](../../../tools/poses/replay.example.json) é um exemplo genérico para um único motor. Consulte os [ajustes de reprodução](tools/poses/README.md#replay-poses).
 
 <a id="2-back-up-and-flash"></a>
-## 2. Faça backup e atualize
+<a id="back-up-and-flash"></a>
+## Fazer backup e gravar o firmware
+
+Siga esta seção apenas para instalar o firmware personalizado em servos STS TTL com GD32F130. Use o adaptador definido acima e o Python 3.10+. O exemplo usa o ID 1.
+
+```sh
+python3 -m venv tools/flash/.venv
+tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
+```
 
 **A gravação do firmware pode danificar o servo ou apagar a calibração.** Prenda o mecanismo, use alimentação estável, desative o torque e feche outros programas que usem a porta serial. As configurações devem estar bloqueadas e os alarmes apagados antes da gravação. Na gravação normal do firmware personalizado, motores com IDs exclusivos podem permanecer conectados: grave um ID por vez e não execute power-cycle no barramento. Para recuperação, mantenha conectado apenas o servo que será recuperado.
 
 ```sh
-npm run settings -- discover --port "$SERVO_PORT"
 npm run settings -- backup --port "$SERVO_PORT" --id 1
 ```
 
@@ -45,87 +98,46 @@ tools/flash/.venv/bin/python tools/flash/flash.py flash \
   --manifest tools/flash/releases/custom/release.json --port "$SERVO_PORT" --id 1
 ```
 
-Digite `FLASH` quando solicitado e mantenha a energia conectada até a verificação terminar. Repita o comando de flash para cada motor ID, aguardando a verificação a cada vez. Consulte [piscando e recuperação](tools/flash/README.md) se a verificação falhar.
+Digite `FLASH` quando solicitado e mantenha a alimentação até o fim da verificação. Faça o backup e a gravação de cada ID restante separadamente, aguardando o fim de cada verificação. Em caso de falha, consulte o [guia de gravação e recuperação](tools/flash/README.md).
 
-O **firmware de fábrica ZIP** é para retornar ao firmware de fábrica, não para as ferramentas de movimento abaixo. Extraia-o em uma pasta separada e siga [restauração das configurações de fábrica](tools/flash/README.md#restore-factory-settings) após atualizar. Mantenha cada imagem de firmware com seu próprio `release.json`.
+Para voltar ao firmware de fábrica, extraia o **ZIP do firmware de fábrica** em uma pasta separada. Após a gravação, siga as instruções para [restaurar as configurações de fábrica](tools/flash/README.md#restore-factory-settings). Mantenha cada imagem com seu próprio `release.json`.
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
-## 3. Calibrar deslocamentos e limites conjuntos
+<a id="calibrate-joint-offsets-and-limits"></a>
+## Calibrar os deslocamentos e limites das articulações
 
-Para um mecanismo com deslocamento de junta limitado, selecione os IDs do motor para calibrar:
+Para um SO-101 ou SO-102 ainda sem calibração, selecione os seis motores.
 
 ```sh
-npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3 \
+npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3,4,5,6 \
   --file tools/settings/calibrations/arm.json
 ```
 
-Substitua os IDs de exemplo pelos seus; omita `--ids` para usar todos os motores descobertos (até seis). Para SO-101 e SO-102, consulte as [imagens de pose de referência rotuladas](tools/settings/README.md#reference-pose-images). O comando tem duas etapas:
+Para outras configurações, altere os IDs ou omita `--ids` para usar todos os motores detectados (até seis). Para SO-101 e SO-102, consulte as [imagens anotadas das poses de referência](tools/settings/README.md#reference-pose-images). O comando tem duas etapas.
 
-1. Coloque cada junta selecionada, incluindo o rolo de pulso e a pinça, na posição de referência do mecanismo. Para uma nova configuração sem uma, escolha uma pose repetível perto do meio do percurso de cada articulação. Fique parado e pressione **Enter** para salvar os deslocamentos para que leiam 2048 naquela pose.
-2. Mova cada junta selecionada de ponta a ponta, parando brevemente nas extremidades. Revise a tabela ativa e pressione **Enter** para salvar os limites.
+1. Coloque todas as articulações selecionadas, incluindo a rotação do punho e a garra, na pose de referência do mecanismo. Se o mecanismo ainda não tiver uma, escolha uma pose que consiga repetir perto do meio do curso de cada articulação. Mantenha a pose e pressione **Enter** para salvar os deslocamentos de modo que os encoders indiquem 2048 nessa pose.
+2. Mova cada articulação selecionada de uma extremidade à outra, fazendo uma breve pausa em cada uma. Confira a tabela em tempo real e pressione **Enter** para salvar os limites.
 
-Apoie todo o mecanismo; não force paradas. O torque permanece desligado. O arquivo é atualizado automaticamente e os backups do motor são mantidos. Se a segunda etapa falhar, os deslocamentos da primeira etapa permanecerão salvos: conclua a calibração antes de ativar o movimento. O ponto médio medido não substitui a referência capturada. 2048 é apenas uma referência do codificador; não estabelece um ângulo físico para simulação ou gravidade. Veja [escolhendo a pose de referência](tools/settings/README.md#choose-the-reference-pose). Faça isso antes de gravar poses ou ajustar a compensação de gravidade. Os braços existentes com calibração verificada não precisam de recalibração após um flash settings-preserving.
+Apoie o mecanismo durante todo o processo e não force os batentes. O torque permanece desativado. O arquivo é atualizado automaticamente e os backups dos motores são mantidos. Se a segunda etapa falhar, os deslocamentos da primeira continuarão salvos. Conclua a calibração antes de habilitar o movimento. O ponto médio medido não substitui a referência registrada. O valor 2048 é apenas uma referência do encoder e não define um ângulo físico para simulação ou compensação da gravidade. Consulte [como escolher a pose de referência](tools/settings/README.md#choose-the-reference-pose). Calibre antes de gravar poses ou ajustar a compensação da gravidade. Se a gravação do firmware preservar os ajustes, braços com calibração verificada não precisam de nova calibração.
 
 <a id="4-check-communication"></a>
-## 4. Verifique a comunicação
+<a id="optional-communication-checks"></a>
+## Verificações opcionais de comunicação
 
 Mantenha o torque desligado. Defina `--ids` para os motores conectados.
 
 ```sh
 npm test
-npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1 --repetitions 100
-npm run telemetry -- --port "$SERVO_PORT" --ids 1 --samples 1000 --interval-ms 20 \
+npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --repetitions 100
+npm run telemetry -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --samples 1000 --interval-ms 20 \
   --output tools/diagnostics/results/first-check
 ```
 
 `npm test` está offline. Os outros comandos leem o hardware e imprimem caminhos de relatório. Utilize sempre um novo diretório de saída de telemetria; ajuste `--voltage-min` e `--voltage-max` se sua alimentação estiver fora da faixa padrão de 8–16 V. Inspecione falhas e leituras sinalizadas antes do movimento. Para comparações factory/custom, siga o [guia de teste de hardware](tools/hw-diff-tests/README.md): seu conjunto completo move motores e substitui configurações salvas e modelos de redefinição.
 
-<a id="5-record-and-replay-poses"></a>
-## 5. Grave e reproduza poses
-
-Apoie o mecanismo antes de liberar o torque. Mova-o manualmente, digite um nome para salvar cada pose e digite `done`. Use todos os IDs de motor necessários para um braço.
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1
-cp tools/poses/replay.example.json tools/poses/controller.local.json
-```
-
-Edite `tools/poses/controller.local.json`: defina `followerPort`, forneça uma entrada `profiles` para cada motor e escolha ganhos, limites de esforço, velocidade e aceleração adequados. Os valores de exemplo são ilustrativos. O exemplo faz referência a um perfil compartilhado; copie esse perfil para seus próprios ganhos e atualize seu caminho ou coloque as configurações em linha. Os caminhos são relativos ao arquivo do controlador. Verifique primeiro a calibração salva e os limites de posição. O barramento seguidor deve conter exatamente os motores configurados. O Replay lida com motores energizados e não energizados e aplica as configurações alteradas automaticamente.
-
-Substitua `POSES.json` pelo caminho salvo do gravador:
-
-```sh
-npm run replay -- tools/poses/controller.local.json POSES.json
-npm run replay -- tools/poses/controller.local.json POSES.json --run
-```
-
-O primeiro comando é visualizado; `--run` permite movimento. **A conclusão normal deixa os motores ligados, mantendo o alvo final. Ctrl+C não é uma parada de emergência.** Consulte [configurações de repetição](tools/poses/README.md#replay-poses).
-
-Para comparar usando as configurações legadas PID salvas dos motores, sem compensação:
-
-```sh
-npm run replay-legacy -- POSES.json --port "$SERVO_PORT" --run
-```
-
-Nenhum arquivo de controlador é necessário. Omita `--run` para uma visualização de read-only. Consulte [replay legado](tools/poses/README.md#legacy-replay) para configurações de velocidade e aceleração.
-
-<a id="6-enable-gravity-compensation"></a>
-## 6. Habilitar compensação de gravidade
-
-Para `tools/poses/controller.local.json`, adicione este campo top-level:
-
-```json
-"gravityModel": "../../host/arm-control/models/arm-upright-empty.json"
-```
-
-O modelo incluído é para o vertical calibrado **SO-ARM-102 com uma pinça vazia**. Inclui motores 1–6 e todos os seis perfis. Motores 2–4 recebem compensação; os demais recebem zero. A calibração do codificador deve corresponder; montagem, geometria ou carga útil alteradas precisam de um modelo validado. Não altere a calibração apenas para contornar uma incompatibilidade. Para um mecanismo ou calibração diferente, ajuste e valide um modelo correspondente.
-
-[Perfis de controlador SO-101 e SO-102](host/arm-control/profiles/README.md) incluem PID, feedforward de velocidade e modelos de gravidade correspondentes. Leia suas limitações antes de usar; eles estão vinculados à calibração dos braços ajustados.
-
-Replay, teleoperação e sintonia utilizam este mesmo campo. A gravidade segue as posições medidas enquanto a ferramenta funciona; após a saída, apenas o esforço final é retido. Consulte o [guia de gravidade](host/arm-control/README.md) para obter os requisitos do modelo.
-
 <a id="7-tune-and-view-motion"></a>
-## 7. Sintonize e visualize o movimento
+<a id="tune-and-view-motion"></a>
+## Ajustar e visualizar o movimento
 
 Copie e edite o [plano de ajuste](../../../tools/tuning/example.json) e [exemplo de controlador](../../../tools/tuning/controller.example.json); defina o caminho `config` do plano para o arquivo do controlador. Para a primeira corrida, use pequenos movimentos seguros, `"stage": "baseline"` e `"candidates": []`.
 
@@ -137,7 +149,7 @@ npm run tune -- run PLAN.json
 
 Apenas `run` move hardware. Siga a [ordem de ajuste](tools/tuning/README.md#tuning-order): linha de base → gravidade → feedforward de velocidade → P/D e filtragem → integral se necessário → acceleration/ramp tempo → movimento combinado → validação.
 
-Para visualização, instale o [visualizador de simulação](tools/simulation/README.md) e use o caminho event-log impresso por repetição ou ajuste:
+Use o Python 3.12 para instalar o [visualizador de simulação](tools/simulation/README.md). Em seguida, informe o caminho do registro de eventos exibido pela reprodução ou pelo ajuste.
 
 ```sh
 tools/simulation/.venv/bin/python tools/simulation/viewer.py live EVENTS.ndjson --model so101

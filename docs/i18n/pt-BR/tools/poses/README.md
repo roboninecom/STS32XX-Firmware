@@ -80,15 +80,15 @@ O primeiro comando visualiza o caminho completo sem alterar as configurações e
 
 O [controlador compartilhado](../../host/arm-control/README.md) aplica perfis, lida com sessões energizadas existentes e fornece compensação de gravidade quando `gravityModel` está configurado. **A conclusão normal e Ctrl+C mantêm a alimentação ligada.** As falhas usam a limpeza do controlador; Ctrl+C não é uma parada de emergência. Opcional top-level `durationMs` encerra a reprodução mais cedo; omita-o para reproduzir o arquivo inteiro.
 
-Cada pose é enviada em um comando de grupo. As velocidades conjuntas são escalonadas com a distância percorrida, sujeitas à velocidade de repetição e ao limite de velocidade de cada motor. Cada motor gera seu próprio S-curve, portanto a chegada é aproximada e os waypoints não são combinados. A reprodução espera que os planejadores terminem e todas as posições medidas entrem em `toleranceCounts` e então inicia a espera. Um movimento que exceda `moveTimeoutMs` falha. Os carimbos de data/hora gravados manualmente não definem a velocidade de reprodução.
+Cada pose é enviada em um único comando de grupo. As velocidades das articulações variam com a distância, respeitando a velocidade de reprodução e o limite de cada motor. Cada motor gera sua própria curva em S. Assim, a chegada é aproximadamente simultânea e não há suavização entre os pontos de passagem. Quando os planejadores terminam, a pose é mantida por `holdMs`. A reprodução informa o erro de posição de cada motor (alvo menos valor medido, em contagens) e continua mesmo que ele ultrapasse `toleranceCounts`. Se um planejador continuar ativo após `moveTimeoutMs`, a reprodução falha. Falhas nos motores também interrompem a reprodução. Os horários registrados manualmente não definem a velocidade.
 
 | Configuração `replay` | Padrão | Significado |
 | --- | --- | --- |
 | `speed` | 1000 | Velocidade máxima, codificador 1–65535 counts/s. |
-| `holdMs` | 1000 | Pausa após a chegada, 0–600000 ms. |
+| `holdMs` | 1000 | Tempo de manutenção da pose após o fim do planejamento, 0–600000 ms. |
 | `repeat` | 1 | Número de passes, 1–1000; cada passagem retorna à primeira pose. |
-| `moveTimeoutMs` | 30000 | Tempo limite de chegada, 1–600000 ms. |
-| `toleranceCounts` | 10 | Erro de posição medida permitido, 0–32767 contagens. |
+| `moveTimeoutMs` | 30000 | Prazo para concluir o planejamento, sem contar a manutenção da pose, 1–600000 ms. |
+| `toleranceCounts` | 10 | Limite para sinalizar erros de posição nos relatórios, 0–32767 contagens. Nunca atrasa a reprodução. |
 
 <a id="replay-a-recorded-session"></a>
 ## Reproduzir uma sessão gravada
@@ -102,7 +102,7 @@ npm run replay -- CONFIG.json SESSION.ndjson --run
 
 A gravação deve conter um `preflight` com limites de líder e mapeamento conjunto, seguido de eventos `command` com timestamps monotônicos e todas as posições de líder. Use o mesmo mapeamento de junta na configuração atual. As posições de líder registradas são mapeadas através dos limites de líder registrados e dos limites atuais do seguidor. Perfis atuais e gravidade são aplicados; cenários e esforços históricos não são reutilizados. Um comando pretendido em um registro com falha pode nunca ter alcançado os motores.
 
-A reprodução preserva os intervalos gravados; atrasos de processamento aumentam o tempo em vez de enviar rajadas catch-up. As atualizações de feedback e gravidade continuam durante as pausas. `replay.repeat`, `moveTimeoutMs` e `toleranceCounts` se aplicam; `speed` e `holdMs` aplicam-se apenas a poses nomeadas. O último quadro deve chegar antes da conclusão.
+A reprodução preserva os intervalos gravados. Atrasos de processamento prolongam a execução sem gerar rajadas de comandos para recuperar o tempo. As leituras e a compensação de gravidade continuam nas pausas. Aplicam-se `replay.repeat`, `moveTimeoutMs` e `toleranceCounts`. Apenas poses nomeadas usam `speed` e `holdMs`. Quando os planejadores terminam o último quadro, a reprodução informa os erros de posição sem esperar que fiquem dentro da tolerância.
 
 <a id="legacy-replay"></a>
 ## Replay legado
@@ -130,7 +130,7 @@ A conclusão retém o torque na pose final. Ao contrário da reprodução de ext
 <a id="logs-and-visualization"></a>
 ## Registros e visualização
 
-Ambos os comandos de reprodução salvam logs em `logs/motion/` ignorados, incluindo calibração, identidade de origem, comandos e feedback. Inicie o [visualizador de telemetria](../simulation/README.md) uma vez e execute replays em outro terminal:
+Os dois comandos salvam em `logs/motion/`, ignorado pelo Git, a calibração, a identificação da origem, os comandos e a realimentação. O modo estendido também registra eventos `pose-result` com alvos, posições medidas e erros. Inicie o [visualizador de telemetria](../simulation/README.md) uma vez e execute as reproduções em outro terminal.
 
 ```sh
 mkdir -p logs/motion

@@ -80,15 +80,15 @@ Der erste Befehl sieht den vollständigen Pfad ohne Änderung der Einstellungen 
 
 Der [shared controller](../../host/arm-control/README.md) wendet Profile an, verarbeitet vorhandene Powered Sessions und liefert eine Gravitationskompensation, wenn `gravityModel` konfiguriert ist. **Normale Fertigstellung und Strg+C behalten einen Powered Hold.** Fehler verwenden die Bereinigung des Controllers; Strg+C ist kein Notfallstopp. Optional beendet top-level `durationMs` die Wiedergabe frühzeitig; es wird nicht mehr die gesamte Datei wiedergegeben.
 
-Jede Pose wird in einem Gruppenbefehl gesendet. Gemeinsame Geschwindigkeitsskala mit Reisedistanz, abhängig von der Wiederholungsgeschwindigkeit und der Geschwindigkeitsbegrenzung jedes Motors. Jeder Motor erzeugt seinen eigenen S-curve, so dass Ankunft ungefähr ist und Wegpunkte nicht gemischt werden. Playback wartet darauf, dass die Planer beenden und alle gemessenen Positionen, um `toleranceCounts` eingeben, dann startet den Halt. Eine Bewegung über `moveTimeoutMs` fehlschlägt. Manuell aufgezeichnete Zeitstempel setzen keine Wiedergabegeschwindigkeit.
+Jede Pose wird als ein Gruppenbefehl gesendet. Die Gelenkgeschwindigkeiten richten sich nach dem Weg, begrenzt durch die Wiedergabegeschwindigkeit und das jeweilige Motorlimit. Jeder Motor erzeugt eine eigene S-Kurve. Die Gelenke kommen daher nur ungefähr gleichzeitig an, ohne Überschleifen der Wegpunkte. Wenn alle Planer fertig sind, hält die Wiedergabe die Pose für `holdMs`. Danach meldet sie je Motor den Positionsfehler (Soll minus Ist in Encoder-Schritten) und läuft auch bei Überschreitung von `toleranceCounts` weiter. Läuft ein Planer nach `moveTimeoutMs` noch, schlägt die Wiedergabe fehl. Motorfehler stoppen sie ebenfalls. Die Zeitstempel der manuellen Aufnahme bestimmen die Geschwindigkeit nicht.
 
 | Einstellung `replay` | Vorgabe | Bedeutung |
 | --- | --- | --- |
 | `speed` | 1000 | Maximale Geschwindigkeit, 1–65535 Encoder counts/s. |
-| `holdMs` | 1000 | Pause nach der Ankunft, 0–600000 ms. |
+| `holdMs` | 1000 | Haltezeit nach Abschluss der Planung, 0–600000 ms. |
 | `repeat` | 1 | Anzahl der Pässe, 1–1000; jeder Pässe kehrt zur ersten Pose zurück. |
-| `moveTimeoutMs` | 30000 | Ankunftszeitpunkt, 1–600000 ms. |
-| `toleranceCounts` | 10 | Zulässiger Messpositionsfehler, 0–32767 zählt. |
+| `moveTimeoutMs` | 30000 | Zeitlimit bis zum Abschluss der Planung ohne Haltezeit, 1–600000 ms. |
+| `toleranceCounts` | 10 | Meldeschwelle für Positionsfehler in Berichten, 0–32767 Encoder-Schritte. Verzögert die Wiedergabe nie. |
 
 <a id="replay-a-recorded-session"></a>
 ## Eine aufgezeichnete Sitzung erneut abspielen
@@ -102,7 +102,7 @@ npm run replay -- CONFIG.json SESSION.ndjson --run
 
 Die Aufnahme muss ein `preflight` mit Leader Limits und Joint Mapping enthalten, gefolgt von `command`-Ereignissen mit monotonen Zeitstempeln und allen Leader-Positionen. Verwenden Sie dasselbe Joint Mapping in der aktuellen Konfiguration. Aufgezeichnete Leader-Positionen werden über die aufgezeichneten Leader Limits und die aktuellen Limits des Followers gemappt. Aktuelle Profile und Schwerkraft werden angewendet; historische Einstellungen und Bemühungen werden nicht wiederverwendet. Ein beabsichtigter Befehl in einem fehlgeschlagenen Log kann nie die Motoren erreicht haben.
 
-Playback bewahrt aufgezeichnete Lücken; Verarbeitung verzögert das Dehnungszeitalter, anstatt catch-up Bursts zu senden. Feedback und Gravitationsupdates werden während der Pausen fortgesetzt. `replay.repeat`, `moveTimeoutMs` und `toleranceCounts` gelten; `speed` und `holdMs` gelten nur für benannte Posen. Der letzte Frame muss vor der Fertigstellung ankommen.
+Die Wiedergabe behält aufgezeichnete Abstände bei. Verarbeitungsverzögerungen verlängern den Ablauf, ohne Befehle gebündelt nachzuholen. Rückmeldungen und Schwerkraftkompensation werden auch in Pausen aktualisiert. Es gelten `replay.repeat`, `moveTimeoutMs` und `toleranceCounts`. Nur benannte Posen verwenden `speed` und `holdMs`. Sobald die Planer das letzte Bild abgeschlossen haben, meldet die Wiedergabe die Positionsfehler, ohne auf das Einhalten der Toleranz zu warten.
 
 <a id="legacy-replay"></a>
 ## Vermächtnis-Wiedergabe
@@ -130,7 +130,7 @@ Die Fertigstellung behält das Drehmoment an der letzten Pose. Im Gegensatz zu d
 <a id="logs-and-visualization"></a>
 ## Protokolle und Visualisierung
 
-Beide Wiedergabebefehle speichern Protokolle in ignorierten `logs/motion/`, einschließlich Kalibrierung, Quellidentität, Befehle und Feedback. Starten Sie den [Telemetrie-Viewer](../simulation/README.md) einmal und führen Sie Wiederholungen in einem anderen Terminal aus:
+Beide Befehle speichern Kalibrierung, Quellenkennung, Befehle und Rückmeldungen im von Git ignorierten Verzeichnis `logs/motion/`. Im erweiterten Modus werden zusätzlich `pose-result`-Ereignisse mit Zielen, Messpositionen und Fehlern protokolliert. Starte die [Telemetrieanzeige](../simulation/README.md) einmal und führe die Wiedergaben in einem anderen Terminal aus.
 
 ```sh
 mkdir -p logs/motion

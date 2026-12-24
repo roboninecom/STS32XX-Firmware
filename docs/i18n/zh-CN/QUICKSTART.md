@@ -10,33 +10,86 @@
 <a id="quick-start"></a>
 # 快速启动
 
-对于 GD32F130-based STS TTL 舵机。下面的命令使用 macOS/Linux shell 语法并从存储库根运行。扩展运动工具需要固件 v9；传统重放还支持工厂固件。
-
 <a id="1-install"></a>
-## 1。安装
+<a id="test-an-so-101-or-so-102"></a>
+## 测试 SO-101 或 SO-102
 
-安装 Node.js 20+ 和 Python 3.10+；可选的模拟查看器需要 Python 3.12。
+两款机械臂的首次测试步骤相同，适用于原厂固件和自定义固件 v9。需要 Node.js 20+ 和已校准的机械臂，电机 ID 为 1–6，波特率为 1 Mbaud。无需刷写固件、安装 Python 或修改配置。
+
+**连接。** 在 macOS 或 Linux 上，从仓库根目录运行以下命令。将 `/dev/ttyUSB0` 换成适配器的实际路径，例如 macOS 上的 `/dev/cu.usbmodemYOUR_ADAPTER`。
 
 ```sh
 npm ci
-python3 -m venv tools/flash/.venv
-tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
-export SERVO_PORT=/dev/cu.usbmodemYOUR_ADAPTER
+export SERVO_PORT=/dev/ttyUSB0
+npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-将端口替换为您的端口，例如 Linux 上的 `/dev/ttyUSB0`。示例使用电机 ID **1** 和波特率 **1000000**；调整这些以匹配您的伺服系统。
+确认能看到 ID 1–6 且没有报警。如果只想检查连接，到这里即可。如有需要，请在录制前[校准机械臂](#calibrate-joint-offsets-and-limits)。
+
+<a id="5-record-and-replay-poses"></a>
+**录制两个相近的姿态。** 先撑稳机械臂，再按 Enter 关闭扭矩。再次按 Enter 保存第一个姿态。用手轻轻移动一个关节，保持静止，按 Enter 保存第二个姿态。输入 `done` 并按 Enter。扭矩将保持关闭。
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+**预览。** 将 `POSES` 设为录制工具显示的文件路径。这条命令读取电机数据并显示两个姿态的目标位置，不会移动机械臂。
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**测试运动。** 核对目标位置，清空返回第一个姿态的路径。保持机械臂有支撑，双手远离运动范围。传统模式回放在准备期间会短暂关闭扭矩，并使用电机中保存的 PID 参数。
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+机械臂先移动到第一个姿态，再移动到第二个姿态。**电机保持通电并维持最后一个姿态。** 在传统模式下，按 Ctrl+C 会尝试关闭扭矩。
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+## 试用 v9 机械臂配置
+
+使用同一份录制文件和同一端口。根据机械臂型号**只选一条**预览命令。两种配置都要求使用自定义固件 v9，机械臂竖直安装，夹爪空载。
+
+**SO-101**（1000 计数/秒）。电机 1 可能振荡，电机 2 可能偏离目标位置。
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102**（2000 计数/秒）。这套速度较快的配置仍需在实机上验证。
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+两套[配置](host/arm-control/profiles/README.md)都对电机 2–4 进行重力补偿。回放工具会自动核对编码器校准参数。若不匹配，请使用传统模式回放或拟合适用的[重力模型](host/arm-control/README.md)。切勿复制其他机械臂的偏移量。
+
+核对预览结果并在自己的机械臂上验证配置后，才能添加 `--run`。运动从当前位置开始。**正常结束或按 Ctrl+C 后，电机仍会保持当前位置。** Ctrl+C 不能代替急停。
+
+对于自定义配置，可参考通用的单电机示例 [replay.example.json](../../../tools/poses/replay.example.json)。详见[回放设置](tools/poses/README.md#replay-poses)。
 
 <a id="2-back-up-and-flash"></a>
-## 2。备份和刷写
+<a id="back-up-and-flash"></a>
+## 备份和刷写固件
+
+仅在为基于 GD32F130 的 STS TTL 舵机安装自定义固件时执行本节步骤。使用上面指定的适配器和 Python 3.10+。示例针对 ID 1。
+
+```sh
+python3 -m venv tools/flash/.venv
+tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
+```
 
 **刷写固件可能损坏伺服电机或擦除校准数据。** 固定好机构，使用稳定电源，禁用扭矩，并关闭其他使用串口的程序。刷写前必须锁定设置并清除报警。正常刷写自定义固件时，ID 唯一的电机可以保持连接：每次刷写一个 ID，不要对总线执行 power-cycle（断电重启）。恢复操作时，只能连接需要恢复的伺服电机。
 
 ```sh
-npm run settings -- discover --port "$SERVO_PORT"
 npm run settings -- backup --port "$SERVO_PORT" --id 1
 ```
 
-从 **资产** 下的 [v0.1-预览版](https://github.com/roboninecom/STS32XX-Firmware/releases/tag/v0.1-preview)] 下载 **自定义固件 ZIP**。将其固件映像和`release.json`一起提取到`tools/flash/releases/custom/`。不要使用 GitHub 的 **源代码** 存档进行刷新。
+在 [v0.1-preview 发布页](https://github.com/roboninecom/STS32XX-Firmware/releases/tag/v0.1-preview)的 **Assets** 下下载**自定义固件 ZIP 压缩包**。将固件镜像和 `release.json` 一起解压到 `tools/flash/releases/custom/`。请勿使用 GitHub 的 **Source code** 压缩包刷写固件。
 
 ```sh
 tools/flash/.venv/bin/python tools/flash/flash.py inspect \
@@ -45,87 +98,46 @@ tools/flash/.venv/bin/python tools/flash/flash.py flash \
   --manifest tools/flash/releases/custom/release.json --port "$SERVO_PORT" --id 1
 ```
 
-出现提示时键入 `FLASH` 并保持电源连接直至验证完成。对每个电机ID重复刷写命令，每次等待验证。验证失败请参见[刷机与恢复](tools/flash/README.md)。
+按提示输入 `FLASH`，在验证完成前保持供电。依次为其余每个 ID 单独备份并刷写，每次都要等待验证完成。如果验证失败，请参阅[刷写和恢复](tools/flash/README.md)。
 
-**出厂固件ZIP**用于恢复出厂固件，不适用于以下运动工具。解压到单独的文件夹中，刷机后按照[恢复出厂设置](tools/flash/README.md#restore-factory-settings)即可。让每个固件映像都有自己的 `release.json`。
+要恢复原厂固件，请将**原厂固件 ZIP 压缩包**解压到单独的文件夹，刷写后按说明[恢复出厂设置](tools/flash/README.md#restore-factory-settings)。每个固件镜像都要与对应的 `release.json` 一起保存。
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
-## 3。校准关节偏移和限制
+<a id="calibrate-joint-offsets-and-limits"></a>
+## 校准关节偏移量和限位
 
-对于具有有限关节行程的机构，选择要校准的电机 ID：
+对于尚未校准的 SO-101 或 SO-102，请选择全部六个电机。
 
 ```sh
-npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3 \
+npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3,4,5,6 \
   --file tools/settings/calibrations/arm.json
 ```
 
-将示例 ID 替换为您的 ID；省略 `--ids` 使用所有已发现的电机（最多六个）。对于SO-101和SO-102，请参见[标记的参考姿势图像](tools/settings/README.md#reference-pose-images)。该命令有两个步骤：
+对于其他配置，请修改 ID 或省略 `--ids` 以使用所有检测到的电机（最多六个）。SO-101 和 SO-102 请参阅[带标注的参考姿态图](tools/settings/README.md#reference-pose-images)。命令分两步执行。
 
-1. 将每个选定的关节（包括手腕滚动和夹具）放置在机构的参考姿势中。对于没有关节的新设置，请在每个关节行程中间附近选择一个可重复的姿势。保持不动并按 **Enter** 保存偏移，以便他们在该姿势下读取 2048。
-2. 将每个选定的关节从头到尾移动，在末端短暂暂停。查看实时表并按 **Enter** 保存限制。
+1. 将所有选定的关节（包括腕部旋转关节和夹爪）置于机构的参考姿态。如果新机构尚未定义参考姿态，请选择各关节接近行程中点且容易重复摆出的姿态。保持静止，按 **Enter** 保存偏移量，使各编码器在此姿态下的读数为 2048。
+2. 逐一将选定的关节从一端移到另一端，在两端分别短暂停留。检查实时数据表，按 **Enter** 保存限位。
 
-全程支持机制；不要强制停止。扭矩保持关闭。文件会自动更新并保留电机备份。如果第二步失败，第一步的偏移量仍会保存：在启用运动之前完成校准。测量的中点不会替代捕获的参考值。 2048只是编码器参考；它没有建立模拟或重力的物理角度。参见[选择参考姿势](tools/settings/README.md#choose-the-reference-pose)。在记录姿势或拟合重力补偿之前执行此操作。经过验证的现有校准臂在 settings-preserving 刷写后无需重新校准。
+全程撑稳机构，不要用力顶住机械限位。扭矩保持关闭。文件会自动更新，电机设置的备份会保留。即使第二步失败，第一步保存的偏移量仍然有效。请先完成校准，再启用运动。实测行程中点不能替代已记录的参考姿态。2048 只是编码器的参考读数，不能用来确定仿真或重力补偿所需的物理角度。请参阅[如何选择参考姿态](tools/settings/README.md#choose-the-reference-pose)。请在录制姿态或拟合重力补偿模型之前完成校准。如果刷写固件时保留了设置，已验证校准结果的机械臂无需重新校准。
 
 <a id="4-check-communication"></a>
-## 4。检查通讯情况
+<a id="optional-communication-checks"></a>
+## 可选的通信检查
 
 保持扭矩关闭。将 `--ids` 设置为连接的电机。
 
 ```sh
 npm test
-npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1 --repetitions 100
-npm run telemetry -- --port "$SERVO_PORT" --ids 1 --samples 1000 --interval-ms 20 \
+npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --repetitions 100
+npm run telemetry -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --samples 1000 --interval-ms 20 \
   --output tools/diagnostics/results/first-check
 ```
 
 `npm test` 离线。其他命令读取硬件并打印报告路径。每次使用新的遥测输出目录；如果您的电源超出默认的 8–16 V 范围，请调整 `--voltage-min` 和 `--voltage-max`。运动前检查故障和标记读数。对于factory/custom比较，请遵循[硬件测试指南](tools/hw-diff-tests/README.md)：其全套套件可移动电机并替换保存的设置和重置模板。
 
-<a id="5-record-and-replay-poses"></a>
-## 5。记录和回放姿势
-
-在释放扭矩之前支撑机构。手动移动它，输入名称以保存每个姿势，然后输入`done`。使用手臂所需的所有电机 ID。
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1
-cp tools/poses/replay.example.json tools/poses/controller.local.json
-```
-
-编辑`tools/poses/controller.local.json`：设置`followerPort`，为每个电机提供`profiles`条目，并选择合适的增益、力度限制、速度和加速度。示例值是说明性的。该示例引用了共享配置文件；为了您自己的利益复制该配置文件并更新其路径，或将设置内联。路径是相对于控制器文件的。首先检查保存的校准和位置限制。从机总线必须准确包含已配置的电机。重播可处理通电和未通电的电机，并自动应用更改的设置。
-
-将 `POSES.json` 替换为记录机保存的路径：
-
-```sh
-npm run replay -- tools/poses/controller.local.json POSES.json
-npm run replay -- tools/poses/controller.local.json POSES.json --run
-```
-
-第一个命令预览； `--run` 启用运动。 **正常完成后电机将通电，保持最终目标。 Ctrl+C 不是紧急停止。** 请参阅[回放设置](tools/poses/README.md#replay-poses)。
-
-要使用电机保存的旧 PID 设置（无补偿）进行比较：
-
-```sh
-npm run replay-legacy -- POSES.json --port "$SERVO_PORT" --run
-```
-
-不需要控制器文件。省略 `--run` 即可获得 read-only 预览。有关速度和加速度设置，请参阅[旧版重播](tools/poses/README.md#legacy-replay)]。
-
-<a id="6-enable-gravity-compensation"></a>
-## 6。启用重力补偿
-
-对于 `tools/poses/controller.local.json`，添加此 top-level 字段：
-
-```json
-"gravityModel": "../../host/arm-control/models/arm-upright-empty.json"
-```
-
-随附模型适用于经过校准、直立放置且**夹爪空载的 SO-ARM-102**。包括电机 1–6 和全部六个配置文件。电机 2–4 接收补偿，其余电机的补偿为零。编码器校准必须匹配；安装方式、几何结构或负载改变后，需要经过验证的模型。不要仅为了绕过不匹配检查而更改校准。对于不同的机构或校准，应拟合并验证相匹配的模型。
-
-[SO-101和SO-102控制器配置文件](host/arm-control/profiles/README.md)包括PID、速度前馈和匹配重力模型。使用前请阅读其限制；它们与所安装的手臂的校准相关。
-
-重放、远程操作和调谐使用相同的字段。当工具运行时，重力跟随测量的位置；退出后，只保留最后的努力。型号要求请参见[重力指南](host/arm-control/README.md)。
-
 <a id="7-tune-and-view-motion"></a>
-## 7。调整和查看运动
+<a id="tune-and-view-motion"></a>
+## 调参与运动可视化
 
 复制并编辑[调优计划](../../../tools/tuning/example.json)和[控制器示例](../../../tools/tuning/controller.example.json)；将计划的 `config` 路径设置为控制器文件。对于第一次运行，请使用小的安全动作，`"stage": "baseline"`和`"candidates": []`。
 
@@ -137,7 +149,7 @@ npm run tune -- run PLAN.json
 
 只有`run`移动硬件。遵循[调整顺序](tools/tuning/README.md#tuning-order)：基线→重力→速度前馈→P/D和过滤→积分（如果需要）→acceleration/ramp时间→组合运动→验证。
 
-为了可视化，安装[模拟查看器](tools/simulation/README.md)，然后使用通过重播或调整打印的event-log路径：
+使用 Python 3.12 安装[仿真查看器](tools/simulation/README.md)，然后指定回放或调参工具输出的事件日志路径。
 
 ```sh
 tools/simulation/.venv/bin/python tools/simulation/viewer.py live EVENTS.ndjson --model so101

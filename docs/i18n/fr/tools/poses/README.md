@@ -80,15 +80,15 @@ La première commande affiche un aperçu du chemin complet sans modifier les par
 
 Le [contrôleur partagé](../../host/arm-control/README.md) applique des profils, gère les sessions alimentées existantes et fournit une compensation de gravité lorsque `gravityModel` est configuré. **L'achèvement normal et Ctrl+C conservent un maintien alimenté.** Les défauts utilisent le nettoyage du contrôleur ; Ctrl+C n'est pas un arrêt d'urgence. Facultatif top-level `durationMs` termine la lecture plus tôt ; omettez-le pour relire tout le fichier.
 
-Chaque pose est envoyée dans une seule commande de groupe. Échelle de vitesse commune avec la distance parcourue, sous réserve de la vitesse de relecture et de la limite de vitesse de chaque moteur. Chaque moteur génère son propre S-curve, l'arrivée est donc approximative et les waypoints ne sont pas mélangés. La lecture attend que les planificateurs terminent et que toutes les positions mesurées entrent `toleranceCounts`, puis démarre la mise en attente. Un mouvement dépassant `moveTimeoutMs` échoue. Les horodatages enregistrés manuellement ne définissent pas la vitesse de lecture.
+Chaque pose est envoyée en une seule commande groupée. Les vitesses articulaires varient selon la distance à parcourir, dans les limites de la vitesse de lecture et de chaque moteur. Chaque moteur génère sa propre courbe en S. Les arrivées sont donc approximativement simultanées, sans lissage entre les points de passage. Lorsque les planificateurs ont terminé, la pose est maintenue pendant `holdMs`. La lecture signale ensuite l’erreur de position de chaque moteur (cible moins mesure, en pas de codeur) et continue même si elle dépasse `toleranceCounts`. Si un planificateur reste actif après `moveTimeoutMs`, la lecture échoue. Un défaut moteur interrompt aussi la lecture. Les horodatages de l’enregistrement manuel ne déterminent pas la vitesse.
 
 | Réglage `replay` | Par défaut | Signification |
 | --- | --- | --- |
 | `speed` | 1000 | Vitesse maximale, 1–65535 encodeur counts/s. |
-| `holdMs` | 1000 | Pause après l'arrivée, 0–600000 ms. |
+| `holdMs` | 1000 | Maintien après la fin de la planification, 0–600000 ms. |
 | `repeat` | 1 | Nombre de passes, 1–1000 ; chaque passage revient à la première pose. |
-| `moveTimeoutMs` | 30000 | Délai d'arrivée écoulé, 1–600000 ms. |
-| `toleranceCounts` | 10 | Erreur de position mesurée autorisée, 0–32767 compte. |
+| `moveTimeoutMs` | 30000 | Délai maximal de planification hors maintien, 1–600000 ms. |
+| `toleranceCounts` | 10 | Seuil de signalement des erreurs de position dans les rapports, 0–32767 pas de codeur. Ne retarde jamais la lecture. |
 
 <a id="replay-a-recorded-session"></a>
 ## Rejouer une session enregistrée
@@ -102,7 +102,7 @@ npm run replay -- CONFIG.json SESSION.ndjson --run
 
 L'enregistrement doit contenir un `preflight` avec les limites des leaders et une cartographie conjointe, suivi d'événements `command` avec des horodatages monotones et toutes les positions des leaders. Utilisez le même mappage commun dans la configuration actuelle. Les positions de leader enregistrées sont cartographiées à travers les limites de leader enregistrées et les limites actuelles du suiveur. Les profils de courant et la gravité sont appliqués ; les paramètres et les efforts historiques ne sont pas réutilisés. Une commande prévue dans un journal ayant échoué peut ne jamais avoir atteint les moteurs.
 
-La lecture préserve les espaces enregistrés ; les retards de traitement étendent le timing au lieu d'envoyer des rafales catch-up. Les mises à jour des commentaires et de la gravité se poursuivent pendant les pauses. `replay.repeat`, `moveTimeoutMs` et `toleranceCounts` s'appliquent ; `speed` et `holdMs` s'appliquent uniquement aux poses nommées. La dernière image doit arriver avant la fin.
+La lecture conserve les intervalles enregistrés. Les délais de traitement allongent la durée sans provoquer de rafales de rattrapage. Les mesures et la compensation de gravité sont actualisées pendant les pauses. Les paramètres `replay.repeat`, `moveTimeoutMs` et `toleranceCounts` s’appliquent. Seules les poses nommées utilisent `speed` et `holdMs`. Quand les planificateurs terminent la dernière trame, la lecture signale les erreurs de position sans attendre qu’elles rentrent dans la tolérance.
 
 <a id="legacy-replay"></a>
 ## Rediffusion de l'héritage
@@ -130,7 +130,7 @@ L'achèvement conserve le couple à la pose finale. Contrairement à la relectur
 <a id="logs-and-visualization"></a>
 ## Journaux et visualisation
 
-Les deux commandes de relecture enregistrent les journaux dans un `logs/motion/` ignoré, y compris l'étalonnage, l'identité de la source, les commandes et les commentaires. Démarrez la [visionneuse de télémétrie](../simulation/README.md) une fois, puis exécutez les replays dans un autre terminal :
+Les deux commandes enregistrent dans `logs/motion/`, ignoré par Git, l’étalonnage, l’identité de la source, les commandes et les retours des moteurs. Le mode étendu consigne aussi les événements `pose-result` avec les cibles, les positions mesurées et les erreurs. Démarrez une fois la [visionneuse de télémétrie](../simulation/README.md), puis lancez les lectures dans un autre terminal.
 
 ```sh
 mkdir -p logs/motion
