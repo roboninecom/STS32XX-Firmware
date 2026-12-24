@@ -7,20 +7,37 @@ const { GravityModel } = require('../../host/arm-control/GravityModel');
 const { loadConfiguration } = require('../../host/arm-control/configuration');
 const { Replay } = require('./Replay');
 
-const USAGE = 'npm run replay -- CONFIG.json RECORDING [--run] [--compact]\nWithout --run: read-only preflight and preview.\n--compact: smaller feedback packets; no intermediate planner positions or PID terms.';
+const USAGE = `npm run replay -- MODEL POSES.json --port PORT [--run] [--compact]
+npm run replay -- CONFIG.json RECORDING [--port PORT] [--run] [--compact]
+MODEL: so101 or so102
+Without --run: read-only preflight and preview.
+--port overrides followerPort for this invocation.
+--compact: smaller feedback packets; no intermediate planner positions or PID terms.`;
 function parse(args) {
   if (args.length === 1 && args[0] === '--help') return { help: true };
-  const flags = args.slice(2);
-  if (args.length < 2 || args.slice(0, 2).some(arg => !arg || arg.startsWith('--')) ||
-      new Set(flags).size !== flags.length || flags.some(flag => !['--run', '--compact'].includes(flag))) throw new Error(USAGE);
-  return { filename: args[0], replayFile: args[1], move: flags.includes('--run'),
-    ...(flags.includes('--compact') ? { compact: true } : {}) };
+  const [profile, replayFile] = args;
+  if ([profile, replayFile].some(arg => !arg || arg.startsWith('--'))) throw new Error(USAGE);
+  const bundled = profile === 'so101' || profile === 'so102';
+  const filename = bundled ? path.resolve(__dirname, '../../host/arm-control/profiles', profile, 'controller.json') : profile;
+  const options = { filename, replayFile, move: false };
+  for (let i = 2; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === '--run' && !options.move) options.move = true;
+    else if (flag === '--compact' && !options.compact) options.compact = true;
+    else if (flag === '--port' && !options.port) {
+      options.port = args[++i];
+      if (!options.port?.trim() || options.port.startsWith('-')) throw new Error(USAGE);
+    } else throw new Error(USAGE);
+  }
+  if (bundled && !options.port) throw new Error('Specify --port PORT for the bundled arm profile');
+  return options;
 }
 
 async function main(args) {
   const options = parse(args);
   if (options.help) { console.log(USAGE); return; }
   const config = await loadConfiguration(options.filename);
+  if (options.port) config.followerPort = options.port;
   const gravity = config.gravityModel ? await GravityModel.load(path.resolve(path.dirname(options.filename), config.gravityModel)) : undefined;
   const source = await Replay.load(options.replayFile, config);
   if (options.compact) source.detailedAll = false;

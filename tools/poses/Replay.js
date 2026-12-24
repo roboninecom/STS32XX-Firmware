@@ -127,7 +127,7 @@ class Replay {
       moveTimeoutMs: this.moveTimeoutMs, toleranceCounts: this.toleranceCounts };
   }
 
-  async play(controller, { onCommand, onFrame, onTelemetry, shouldStop }) {
+  async play(controller, { onCommand, onFrame, onTelemetry, onPose = () => {}, shouldStop }) {
     const stopped = () => {
       if (controller.failure) throw controller.failure;
       return controller.stopping || shouldStop();
@@ -137,7 +137,7 @@ class Replay {
       await controller.waitUntil(due, onTelemetry, stopped);
       return !stopped();
     };
-    const arrive = async frame => {
+    const finishMove = async frame => {
       const deadline = controller.clock() + this.moveTimeoutMs;
       while (!stopped()) {
         // Read time is part of the polling interval. Adding a full interval
@@ -145,18 +145,25 @@ class Replay {
         // gravity update before the next pass starts.
         const nextPoll = controller.clock() + (controller.gravity ? controller.monitorIntervalMs : 20);
         await monitor();
-        let complete = true;
-        for (const target of frame.targets) {
-          const sample = controller.lastFeedback.get(target.id);
-          if (!Number.isInteger(sample.measuredPositionQ8)) throw new Error(`Follower ${target.id}: invalid measured position`);
-          const running = sample.running;
-          if (running || Math.abs(sample.measuredPositionQ8 / 256 - target.position) > this.toleranceCounts) complete = false;
-        }
-        if (complete) return true;
-        if (controller.clock() >= deadline) throw new Error(`Replay arrival timeout at frame ${frame.replay.index}`);
+        // Tracking error is a result, not a reason to wait: friction or load
+        // can leave a stationary motor short of its target indefinitely.
+        const running = frame.targets.filter(target => controller.lastFeedback.get(target.id).running);
+        if (!running.length) return true;
+        if (controller.clock() >= deadline)
+          throw new Error(`Replay planner timeout at frame ${frame.replay.index}: motors ${running.map(t => t.id).join(', ')}`);
         await controller.sleep(Math.max(0, nextPoll - controller.clock()));
       }
       return false;
+    };
+    const reportPose = async frame => {
+      // Capture the end of the hold, including short holds between regular polls.
+      await monitor();
+      const motors = frame.targets.map(({ id, position }) => {
+        const measured = controller.measuredPosition(id, controller.lastFeedback.get(id));
+        const error = position - measured;
+        return { id, target: position, measured, errorCounts: error, withinTolerance: Math.abs(error) <= this.toleranceCounts };
+      });
+      await onPose({ timestamp: controller.clock(), replay: frame.replay, motors });
     };
 
     let previousTargets;
@@ -182,10 +189,14 @@ class Replay {
           sequence: controller.sequence, elapsedMs: sent - frame.timestamp });
         finalFrame = frame;
         if (this.kind === 'poses') {
-          if (!await arrive(frame) || !await waitUntil(controller.clock() + this.holdMs)) return;
+          if (!await finishMove(frame) || !await waitUntil(controller.clock() + this.holdMs)) return;
+          await reportPose(frame);
         } else await controller.service(onTelemetry);
       }
-      if (this.kind === 'session' && !await arrive(finalFrame)) return;
+      if (this.kind === 'session') {
+        if (!await finishMove(finalFrame)) return;
+        await reportPose(finalFrame);
+      }
     }
   }
 }

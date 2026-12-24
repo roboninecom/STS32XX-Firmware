@@ -80,15 +80,15 @@ npm run replay -- CONFIG.json POSES.json --run
 
 [共享控制器](../../host/arm-control/README.md)应用配置文件，处理现有的供电会话，并在配置`gravityModel`时提供重力补偿。 **正常完成和 Ctrl+C 保持通电保持。** 故障使用控制器的清理； Ctrl+C 不是紧急停止。可选top-level`durationMs`提前结束播放；省略它即可重播整个文件。
 
-每个姿势都在一组命令中发送。关节速度与行驶距离成比例，受重放速度和每个电机的速度限制的影响。每个电机都会生成自己的S-curve，因此到达是近似的，并且路径点不会混合。回放等待规划器完成并且所有测量位置进入`toleranceCounts`，然后开始保持。超过 `moveTimeoutMs` 的移动失败。手动记录的时间戳不设置播放速度。
+每个姿态通过一条组指令发送。各关节速度按行程比例分配，受回放速度和各电机速度上限约束。每个电机独立生成 S 曲线，因此只能近似同时到达，各路径点之间不做平滑过渡。所有规划器完成后，保持姿态 `holdMs`。随后报告每个电机的位置误差（目标值减实测值，单位为编码器计数）。即使误差超过 `toleranceCounts`，回放也会继续。若超过 `moveTimeoutMs` 仍有规划器在运行，回放将失败。电机故障也会中止回放。手动录制的时间戳不决定回放速度。
 
 | `replay`设定 | 默认 | 含义 |
 | --- | --- | --- |
 | `speed` | 1000 | 最大速度，1–65535编码器counts/s。 |
-| `holdMs` | 1000 | 到达后暂停，0–600000毫秒。 |
+| `holdMs` | 1000 | 规划完成后的保持时间，0–600000 毫秒。 |
 | `repeat` | 1 | 通过次数，1–1000；每一次都会返回到第一个姿势。 |
-| `moveTimeoutMs` | 30000 | 到达超时，1–600000 毫秒。 |
-| `toleranceCounts` | 10 | 允许测量位置误差，0–32767计数。 |
+| `moveTimeoutMs` | 30000 | 规划器完成运动的超时时间，不含保持时间，1–600000 毫秒。 |
+| `toleranceCounts` | 10 | 报告中标记位置误差的阈值，0–32767 个计数。不会延迟回放。 |
 
 <a id="replay-a-recorded-session"></a>
 ## 重播录制的会话
@@ -102,7 +102,7 @@ npm run replay -- CONFIG.json SESSION.ndjson --run
 
 记录必须包含具有领导者限制和联合映射的`preflight`，后跟具有单调时间戳和所有领导者位置的`command`事件。在当前配置中使用相同的关节映射。记录的领导者位置通过记录的领导者限制和跟随者的当前限制来映射。应用电流剖面和重力；历史设置和努力不会被重复使用。失败日志中的预期命令可能永远不会到达电机。
 
-回放保留记录的间隙；处理延迟延长时间而不是发送 catch-up 突发。暂停期间反馈和重力更新继续。 `replay.repeat`、`moveTimeoutMs` 和 `toleranceCounts` 适用； `speed` 和 `holdMs` 仅适用于命名姿势。最后一帧必须在完成之前到达。
+回放保留录制时的间隔。处理延迟会延长回放时间，系统不会集中补发指令。暂停期间仍会更新反馈和重力补偿。`replay.repeat`、`moveTimeoutMs` 和 `toleranceCounts` 均生效。`speed` 和 `holdMs` 只适用于命名姿态。最后一帧的规划器完成后立即报告位置误差，无需等待误差进入容差范围。
 
 <a id="legacy-replay"></a>
 ## 旧版重播
@@ -130,7 +130,7 @@ npm run replay-legacy -- POSES.json --port /dev/ttyUSB0 --run
 <a id="logs-and-visualization"></a>
 ## 日志和可视化
 
-两个重放命令都将日志保存在忽略的`logs/motion/`中，包括校准、源身份、命令和反馈。启动[遥测查看器](../simulation/README.md)一次，然后在另一个终端中运行重播：
+两条回放命令都会将校准数据、来源标识、指令和反馈写入 Git 忽略的 `logs/motion/` 目录。扩展模式还会记录 `pose-result` 事件，包括目标位置、实测位置和误差。启动一次[遥测查看器](../simulation/README.md)后，在另一个终端中运行回放。
 
 ```sh
 mkdir -p logs/motion

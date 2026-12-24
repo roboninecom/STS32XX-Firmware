@@ -10,29 +10,82 @@
 <a id="quick-start"></a>
 # クイックスタート
 
-GD32F130-based STS TTL サーボ用。以下のコマンドは macOS/Linux シェル構文を使用し、リポジトリ ルートから実行します。拡張モーション ツールにはファームウェア v9 が必要です。レガシー リプレイは工場出荷時のファームウェアもサポートしています。
-
 <a id="1-install"></a>
-## 1。インストール
+<a id="test-an-so-101-or-so-102"></a>
+## SO-101 または SO-102 をテストする
 
-Node.js 20+ と Python 3.10+ をインストールします。オプションのシミュレーション ビューアには Python 3.12 が必要です。
+どちらのアームも、出荷時のファームウェアとカスタムファームウェア v9 で同じ初回テストを行えます。Node.js 20+ と、ID 1–6、通信速度 1 Mbaud の校正済みアームを用意します。ファームウェアの書き換え、Python のインストール、設定の編集は不要です。
+
+**接続。** macOS または Linux で、リポジトリのルートから実行します。`/dev/ttyUSB0` をアダプターのパスに置き換えます。macOS での例は `/dev/cu.usbmodemYOUR_ADAPTER` です。
 
 ```sh
 npm ci
-python3 -m venv tools/flash/.venv
-tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
-export SERVO_PORT=/dev/cu.usbmodemYOUR_ADAPTER
+export SERVO_PORT=/dev/ttyUSB0
+npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-ポートを実際のポート (Linux の `/dev/ttyUSB0` など) に置き換えます。例では、モーター ID **1** およびボー **1000000** を使用します。サーボに合わせてこれらを調整してください。
+ID 1–6 が表示され、アラームがないことを確認します。接続の確認だけならここで終了です。必要に応じて記録前に[アームを校正](#calibrate-joint-offsets-and-limits)してください。
+
+<a id="5-record-and-replay-poses"></a>
+**近い姿勢を二つ記録します。** アームを支えてから Enter キーを押してトルクを切ります。もう一度 Enter キーを押して最初の姿勢を保存します。一つの関節を手で少し動かし、静止させて Enter キーで次の姿勢を保存します。`done` と入力して Enter キーを押します。トルクは切れたままです。
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+**プレビュー。** 記録ツールが表示したファイルのパスを `POSES` に設定します。このコマンドはモーターの状態を読み取り、アームを動かさずに両方の姿勢の目標位置を表示します。
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**動作テスト。** 目標位置を確認し、最初の姿勢に戻る経路から障害物を取り除きます。アームを支持台に載せたまま手を離してください。従来モードの再生では、準備中に一時的にトルクを切り、モーターに保存された PID 設定を使います。
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+アームは最初の姿勢に移動し、次の姿勢に移ります。**モーターは通電したまま最後の姿勢を保持します。** 従来モードでの再生中に Ctrl+C を押すと、トルクの解除を試みます。
+
+<a id="6-enable-gravity-compensation"></a>
+<a id="try-the-v9-arm-profiles"></a>
+## v9 のアームプロファイルを試す
+
+同じ記録とポートを使います。アームに合うプレビューを**一つだけ**選びます。どちらのプロファイルもカスタムファームウェア v9、アームの直立設置、空のグリッパーが前提です。
+
+**SO-101**（1000 カウント/秒）。モーター 1 が振動したり、モーター 2 が目標位置からずれたりする場合があります。
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102**（2000 カウント/秒）。この高速プロファイルは実機での検証がまだ必要です。
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+どちらの[プロファイル](host/arm-control/profiles/README.md)もモーター 2–4 の重力を補償します。再生時にエンコーダーの校正値を自動で照合します。一致しない場合は従来モードで再生するか、適切な[重力モデル](host/arm-control/README.md)を作成してください。別のアームのオフセットをコピーしないでください。
+
+プレビューを確認し、使用するアームでプロファイルを検証してから `--run` を追加します。動作は現在位置から始まります。**正常終了時も Ctrl+C を押した場合も、モーターは位置を保持します。** Ctrl+C は非常停止ではありません。
+
+独自の構成には、モーター単体の汎用例 [replay.example.json](../../../tools/poses/replay.example.json) を利用できます。詳しくは[再生設定](tools/poses/README.md#replay-poses)をご覧ください。
 
 <a id="2-back-up-and-flash"></a>
-## 2。バックアップとフラッシュ
+<a id="back-up-and-flash"></a>
+## バックアップと書き込み
+
+この手順は GD32F130 搭載の STS TTL サーボにカスタムファームウェアをインストールする場合のみ必要です。上で設定したアダプターと Python 3.10+ を使います。例の対象は ID 1 です。
+
+```sh
+python3 -m venv tools/flash/.venv
+tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
+```
 
 **ファームウェアの書き込みにより、サーボが損傷したり校正値が消去されたりする可能性があります。** 機構を固定し、安定した電源を使用し、トルクを無効にして、シリアルポートを使う他のプログラムを閉じてください。書き込み前に設定をロックし、アラームを解除する必要があります。通常のカスタムファームウェア書き込みでは、ID が重複していないモーターは接続したままにできます。ID を一つずつ書き込み、バスの power-cycle（電源の入れ直し）は行わないでください。復旧時は、復旧対象のサーボだけを接続してください。
 
 ```sh
-npm run settings -- discover --port "$SERVO_PORT"
 npm run settings -- backup --port "$SERVO_PORT" --id 1
 ```
 
@@ -45,87 +98,46 @@ tools/flash/.venv/bin/python tools/flash/flash.py flash \
   --manifest tools/flash/releases/custom/release.json --port "$SERVO_PORT" --id 1
 ```
 
-プロンプトが表示されたら `FLASH` と入力し、検証が完了するまで電源を接続したままにしてください。各モーター ID に対してフラッシュ コマンドを繰り返し、毎回検証を待ちます。検証が失敗した場合は、[フラッシュと回復](tools/flash/README.md) を参照してください。
+指示に従って `FLASH` と入力し、検証が終わるまで電源を切らないでください。残りの ID も一つずつバックアップと書き込みを行い、毎回検証の終了を待ちます。検証に失敗したら[書き込みと復旧](tools/flash/README.md)を参照してください。
 
-**工場出荷時のファームウェア ZIP** は、工場出荷時のファームウェアに戻すためのものであり、以下のモーション ツール用ではありません。それを別のフォルダーに解凍し、フラッシュ後に [工場出荷時設定の復元](tools/flash/README.md#restore-factory-settings) に従ってください。各ファームウェア イメージを独自の `release.json` で保持します。
+出荷時のファームウェアに戻すには、**出荷時ファームウェアの ZIP** を別のフォルダーに展開し、書き込み後に[出荷時の設定を復元](tools/flash/README.md#restore-factory-settings)します。各イメージは対応する `release.json` と一緒に保管します。
 
 <a id="3-calibrate-joint-offsets-and-limits"></a>
-## 3。ジョイントのオフセットと制限を校正する
+<a id="calibrate-joint-offsets-and-limits"></a>
+## 関節のオフセットと可動範囲を校正する
 
-ジョイントの移動量が制限されている機構の場合、校正するモーター ID を選択します。
+未校正の SO-101 または SO-102 では、六つのモーターをすべて選択します。
 
 ```sh
-npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3 \
+npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3,4,5,6 \
   --file tools/settings/calibrations/arm.json
 ```
 
-サンプル ID を実際の ID に置き換えます。検出されたすべてのモーター (最大 6 つ) を使用するには、`--ids` を省略します。 SO-101とSO-102については[ラベル付き参考ポーズ画像](tools/settings/README.md#reference-pose-images)をご覧ください。このコマンドには 2 つのステップがあります。
+他の構成では ID を変更するか、`--ids` を省略して検出したすべてのモーター（最大六つ）を使います。SO-101 と SO-102 については[注釈付きの基準姿勢の画像](tools/settings/README.md#reference-pose-images)を参照してください。コマンドは二段階で進みます。
 
-1. リスト ロールやグリッパーを含む、選択したすべてのジョイントを機構の基準ポーズに配置します。ポーズを持たない新しいセットアップの場合は、各ジョイントの移動の中央付近で再現可能なポーズを選択します。静止した状態で **Enter** を押してオフセットを保存し、そのポーズで 2048 と読み取れるようにします。
-2. 選択した各ジョイントを端から端まで移動し、端で少し停止します。ライブ テーブルを確認し、**Enter** を押して制限を保存します。
+1. 手首の回転軸とグリッパーを含むすべての対象関節を機構の基準姿勢に合わせます。基準姿勢が未設定の場合は、各関節の可動範囲の中央付近で再現しやすい姿勢を選びます。静止させたまま **Enter** キーを押し、この姿勢で各エンコーダーの値が 2048 になるようオフセットを保存します。
+2. 対象の関節を一つずつ可動範囲の端から端まで動かし、両端で少し止めます。リアルタイム表示の表を確認し、**Enter** キーで可動範囲を保存します。
 
-メカニズム全体をサポートします。無理に停止させないでください。トルクはオフのままです。ファイルは自動的に更新され、モーターのバックアップが保持されます。 2 番目のステップが失敗した場合、最初のステップのオフセットは保存されたままになります。モーションを有効にする前にキャリブレーションを終了してください。測定された中間点は、キャプチャされた基準を置き換えません。 2048 はエンコーダ参照のみです。シミュレーションや重力の物理的な角度を確立するものではありません。 [基準ポーズの選択](tools/settings/README.md#choose-the-reference-pose)を参照してください。これは、ポーズを記録したり、重力補正を調整したりする前に行ってください。校正が確認された既存のアームは、settings-preserving フラッシュ後に再校正する必要はありません。
+作業中は常に機構を支え、ストッパーに無理な力を加えないでください。トルクは切れたままです。ファイルは自動更新され、モーターの設定のバックアップは保持されます。後半の手順が失敗しても前半で保存したオフセットは残ります。動作を有効にする前に校正を完了してください。実測した可動範囲の中点は記録した基準姿勢の代わりにはなりません。2048 はエンコーダーの基準値にすぎず、シミュレーションや重力補償に使う物理角度は決まりません。[基準姿勢の選び方](tools/settings/README.md#choose-the-reference-pose)を参照してください。姿勢の記録や重力補償の調整を始める前に校正を済ませます。設定を保持して書き込んだ場合、校正値を確認済みのアームは再校正不要です。
 
 <a id="4-check-communication"></a>
-## 4。通信を確認する
+<a id="optional-communication-checks"></a>
+## 通信の追加確認（任意）
 
 トルクをオフにしてください。接続されているモーターに`--ids`を設定します。
 
 ```sh
 npm test
-npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1 --repetitions 100
-npm run telemetry -- --port "$SERVO_PORT" --ids 1 --samples 1000 --interval-ms 20 \
+npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --repetitions 100
+npm run telemetry -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --samples 1000 --interval-ms 20 \
   --output tools/diagnostics/results/first-check
 ```
 
 `npm test` はオフラインです。他のコマンドはハードウェアを読み取り、レポート パスを出力します。毎回、新しいテレメトリ出力ディレクトリを使用します。電源がデフォルトの8–16 V 範囲外の場合は、`--voltage-min` と `--voltage-max` を調整します。動作前に障害とフラグ付き読み取り値を検査します。 factory/custom の比較については、[ハードウェア テスト ガイド](tools/hw-diff-tests/README.md) に従ってください。その完全なスイートはモーターを動かし、保存された設定を置き換え、テンプレートをリセットします。
 
-<a id="5-record-and-replay-poses"></a>
-## 5。ポーズを記録して再生する
-
-トルクを解放する前に機構をサポートしてください。手で動かし、名前を入力して各ポーズを保存し、「`done`」と入力します。アームに必要なすべてのモーター ID を使用します。
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1
-cp tools/poses/replay.example.json tools/poses/controller.local.json
-```
-
-`tools/poses/controller.local.json` を編集: `followerPort` を設定し、すべてのモーターに `profiles` エントリを提供し、適切なゲイン、努力制限、速度、加速度を選択します。値の例は例示的なものです。この例では共有プロファイルを参照しています。自分自身の利益のためにそのプロファイルをコピーし、そのパスを更新するか、設定をインラインに置きます。パスはコントローラー ファイルに対する相対パスです。まず、保存されたキャリブレーションと位置制限を確認してください。フォロワー バスには、構成されたモーターが正確に含まれている必要があります。 Replay は、電力が供給されているモーターと電力が供給されていないモーターを処理し、変更された設定を自動的に適用します。
-
-`POSES.json` をレコーダーの保存されたパスに置き換えます。
-
-```sh
-npm run replay -- tools/poses/controller.local.json POSES.json
-npm run replay -- tools/poses/controller.local.json POSES.json --run
-```
-
-最初のコマンドプレビュー。 `--run` 動かせるのです **Ctrl+Cは緊急停止ではありません。** ご覧あれ [リプレイ設定](tools/poses/README.md#replay-poses).
-
-モーターの保存されたレガシーPID設定を使用して、補償なしで比較します。
-
-```sh
-npm run replay-legacy -- POSES.json --port "$SERVO_PORT" --run
-```
-
-コントローラーファイルは不要です。read-onlyプレビュー用の`--run`を省略します。[レガシー再生](tools/poses/README.md#legacy-replay)の速度と加速度設定を参照してください。
-
-<a id="6-enable-gravity-compensation"></a>
-## 6. 重力補償を有効にする
-
-`tools/poses/controller.local.json` の場合、この top-level フィールドを追加します。
-
-```json
-"gravityModel": "../../host/arm-control/models/arm-upright-empty.json"
-```
-
-付属のモデルは、キャリブレーションされた直立した**SO-ARM-102と空のグリッパー**を含む。モーター1–6と6つのプロファイルすべてを含む。モーター2–4は補償を受け取り、他はゼロを受け取る。エンコーダキャリブレーションは一致しなければならない。マウント、ジオメトリ、ペイロードの変更は検証済みモデルが必要である。ミスマッチを回避するためだけにキャリブレーションを変更しないでください。異なるメカニズムやキャリブレーションのために、適合し、マッチングモデルを検証する。
-
-[SO-101とSO-102コントローラプロファイル](host/arm-control/profiles/README.md)には、PID、速度フィードフォワード、重力モデルのマッチングが含まれます。
-
-リプレイ、テレオペレーション、チューニングは、同じフィールドを使用します。重力は、ツールの実行中に測定された位置に従います。 [重力ガイド](host/arm-control/README.md) モデル要件に
-
 <a id="7-tune-and-view-motion"></a>
-## 7.トーンとビューモーション
+<a id="tune-and-view-motion"></a>
+## 動作の調整と可視化
 
 コピーして編集します。 [チューニング計画](../../../tools/tuning/example.json) そして [コントローラの例](../../../tools/tuning/controller.example.json); プランを設定します。 `config` コントローラファイルへのパス 最初の実行には、小さな安全な動作を使用します。 `"stage": "baseline"` そして `"candidates": []`.
 
@@ -137,7 +149,7 @@ npm run tune -- run PLAN.json
 
 のみ `run` ハードウェアを移動します [調整順序](tools/tuning/README.md#tuning-order):ベースライン→重力→速度フィードフォワード→ P/D フィルター → 必要なら整数 → acceleration/ramp time → 複合モーション → 検証。
 
-視覚化するには、インストールします。 [シミュレーションビューア](tools/simulation/README.md)で、それを使って event-log リプレイまたはチューニングによって印刷されるパス:
+Python 3.12 で[シミュレーションビューアー](tools/simulation/README.md)をインストールし、再生または調整時に表示されたイベントログのパスを指定します。
 
 ```sh
 tools/simulation/.venv/bin/python tools/simulation/viewer.py live EVENTS.ndjson --model so101

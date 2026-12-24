@@ -111,8 +111,9 @@ For replay and teleoperation, Ctrl+C stops new targets and follows the same
 completion sequence. Tuning instead interrupts the batch and attempts torque-off.
 Ctrl+C is not an emergency stop. Rest means the planners have stopped and each measured position
 stays within a one-count range over the full 200 ms interval.
-It does not prove zero tracking error; pose/session replay also applies its
-configured arrival tolerance.
+It does not prove zero tracking error. Pose replay advances after planner
+completion and the configured hold; position errors are reported without
+blocking playback. Recorded-session replay reports errors after its final move.
 
 The process stops refreshing gravity after exit. If the arm is subsequently
 moved or its load changes, the retained effort does not adapt. A killed process
@@ -135,7 +136,7 @@ make the host a real-time controller.
 
 Live health checks run approximately every 250 ms without gravity or every
 50 ms with it. Replay uses detailed C2 feedback every 50 ms during holds and
-timed playback; arrival checks may poll faster. `--compact` substitutes smaller
+timed playback; planner completion checks may poll faster. `--compact` substitutes smaller
 C1 packets, which omit intermediate planner positions and PID contributions.
 Tuning reads detailed feedback for all motors at startup, then C2 for the probe
 and C1 for supporting motors. Feedback always shares the gravity reader.

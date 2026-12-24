@@ -566,13 +566,13 @@ class ArmController {
     return failures;
   }
 
-  async run({ onFrame = () => {}, onTelemetry = () => {}, onCommand = () => {}, onSession = () => {}, shouldStop = () => false } = {}) {
+  async run({ onFrame = () => {}, onTelemetry = () => {}, onCommand = () => {}, onPose = () => {}, onSession = () => {}, shouldStop = () => false } = {}) {
     let error, playing = false;
     try {
       if (this.failure) throw this.failure;
       if (this.stopping || shouldStop()) return;
       this.onTelemetry = onTelemetry;
-      const callbacks = { onFrame, onTelemetry, onCommand, shouldStop };
+      const callbacks = { onFrame, onTelemetry, onCommand, onPose, shouldStop };
       await this.start(callbacks);
       await onSession({ session: this.session, profiles: this.profiles });
       playing = true;

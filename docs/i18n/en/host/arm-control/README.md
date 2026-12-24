@@ -72,7 +72,7 @@ These commands only preview. Add `--run` to start control. Current configuration
 4. During movement and pauses, one feedback pass supplies both health checks and gravity calculations. Gravity is refreshed approximately every 50 ms. There is no second telemetry reader or host velocity feedforward loop.
 5. On a normal exit, gravity continues through the final movement and remaining firmware gravity slew. The controller waits for 200 ms of rest, with a 30 s completion timeout, then confirms the final gravity update. Torque stays on; firmware retains the last target and gravity effort.
 
-For replay and teleoperation, Ctrl+C stops new targets and follows the same completion sequence. Tuning instead interrupts the batch and attempts torque-off. Ctrl+C is not an emergency stop. Rest means the planners have stopped and each measured position stays within a one-count range over the full 200 ms interval. It does not prove zero tracking error; pose/session replay also applies its configured arrival tolerance.
+For replay and teleoperation, Ctrl+C stops new targets and follows the same completion sequence. Tuning instead interrupts the batch and attempts torque-off. Ctrl+C is not an emergency stop. Rest means the planners have stopped and each measured position stays within a one-count range over the full 200 ms interval. It does not prove zero tracking error. Pose replay advances after planner completion and the configured hold; position errors are reported without blocking playback. Recorded-session replay reports errors after its final move.
 
 The process stops refreshing gravity after exit. If the arm is subsequently moved or its load changes, the retained effort does not adapt. A killed process or disconnected bus can also leave the last target and effort active.
 
@@ -83,7 +83,7 @@ Gravity uses measured follower positions, never requested targets. A feedback sa
 
 Coupled measurements are sequential. Acquisition, queueing and subsequent writes must stay within 100 ms of the start of their feedback pass. The next update must also occur within that bound; a delayed reader, logger or bus causes a failure instead of silently continuing with old gravity. These are host checks, not firmware timeouts. Asynchronous I/O can delay detection; they do not make the host a real-time controller.
 
-Live health checks run approximately every 250 ms without gravity or every 50 ms with it. Replay uses detailed C2 feedback every 50 ms during holds and timed playback; arrival checks may poll faster. `--compact` substitutes smaller C1 packets, which omit intermediate planner positions and PID contributions. Tuning reads detailed feedback for all motors at startup, then C2 for the probe and C1 for supporting motors. Feedback always shares the gravity reader.
+Live health checks run approximately every 250 ms without gravity or every 50 ms with it. Replay uses detailed C2 feedback every 50 ms during holds and timed playback; planner completion checks may poll faster. `--compact` substitutes smaller C1 packets, which omit intermediate planner positions and PID contributions. Tuning reads detailed feedback for all motors at startup, then C2 for the probe and C1 for supporting motors. Feedback always shares the gravity reader.
 
 Model errors, rejected updates, missing/stale feedback, lost ownership, alarms and temperatures at or above 60 °C attempt verified torque-off on every prepared follower. Cleanup failures are reported.
 

@@ -4,25 +4,91 @@
 [English](docs/i18n/en/QUICKSTART.md) · [Русский](docs/i18n/ru/QUICKSTART.md) · [Español](docs/i18n/es/QUICKSTART.md) · [Français](docs/i18n/fr/QUICKSTART.md) · [Deutsch](docs/i18n/de/QUICKSTART.md) · [Português (Brasil)](docs/i18n/pt-BR/QUICKSTART.md) · [简体中文](docs/i18n/zh-CN/QUICKSTART.md) · [日本語](docs/i18n/ja/QUICKSTART.md) · [हिन्दी](docs/i18n/hi/QUICKSTART.md) · [العربية](docs/i18n/ar/QUICKSTART.md)
 <!-- /documentation-languages -->
 
-For GD32F130-based STS TTL servos. Commands below use macOS/Linux shell syntax
-and run from the repository root. Extension motion tools require firmware v9;
-legacy replay also supports factory firmware.
+## Test an SO-101 or SO-102
 
-## 1. Install
+Both arms use the same first test on factory firmware or custom v9. You need
+Node.js 20+ and a calibrated arm with IDs 1–6 at 1 Mbaud. No flashing, Python
+or configuration edits are needed.
 
-Install Node.js 20+ and Python 3.10+; the optional simulation viewer needs Python 3.12.
+**Connect.** From the repository root on macOS or Linux, replace `/dev/ttyUSB0`
+with your adapter path (for example, `/dev/cu.usbmodemYOUR_ADAPTER` on macOS).
 
 ```sh
 npm ci
-python3 -m venv tools/flash/.venv
-tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
-export SERVO_PORT=/dev/cu.usbmodemYOUR_ADAPTER
+export SERVO_PORT=/dev/ttyUSB0
+npm run settings -- discover --port "$SERVO_PORT"
 ```
 
-Replace the port with yours, such as `/dev/ttyUSB0` on Linux. Examples use motor
-ID **1** and baud **1000000**; adjust these to match your servo.
+Check that IDs 1–6 appear with no alarms. If you only want to check the
+connection, stop here. If needed, [calibrate the arm](#calibrate-joint-offsets-and-limits)
+before recording.
 
-## 2. Back up and flash
+**Record two nearby poses.** Support the arm before pressing Enter to release
+torque. Press Enter again to save the first pose, move one joint slightly by
+hand, hold still and press Enter to save the second. Type `done` and press Enter.
+Torque stays off.
+
+```sh
+npm run record-poses -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6
+```
+
+**Preview.** Set `POSES` to the file path printed by the recorder. This command
+reads the motors and shows the targets for both poses without moving the arm.
+
+```sh
+POSES="tools/poses/recordings/your-file.json"
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT"
+```
+
+**Try the motion.** Check the targets and clear the path back to the first
+pose. Keep the arm supported and hands clear. Legacy replay briefly releases
+torque during setup and uses the motors’ saved PID settings.
+
+```sh
+npm run replay-legacy -- "$POSES" --port "$SERVO_PORT" --run
+```
+
+The arm moves to the first pose, then the second. **It stays powered at the
+last pose.** Ctrl+C during legacy replay attempts to release torque.
+
+## Try the v9 arm profiles
+
+Use the same recording and port. Choose **one** preview for your arm.
+Both profiles require custom firmware v9, an upright arm and an empty gripper.
+
+**SO-101** (1000 counts/s). Motor 1 can oscillate and motor 2 can move off target.
+
+```sh
+npm run replay -- so101 "$POSES" --port "$SERVO_PORT"
+```
+
+**SO-102** (2000 counts/s). This faster profile still needs hardware validation.
+
+```sh
+npm run replay -- so102 "$POSES" --port "$SERVO_PORT"
+```
+
+Both [profiles](host/arm-control/profiles/README.md) compensate for gravity on
+motors 2–4. Replay checks the encoder calibration automatically. If it differs,
+use legacy replay or fit a matching
+[gravity model](host/arm-control/README.md). Never copy another arm’s offsets.
+
+Only append `--run` after checking the preview and validating the profile for
+your arm. Motion starts from the current position. **Completion and Ctrl+C
+leave the motors holding.** Ctrl+C is not an emergency stop.
+
+For custom setups, [replay.example.json](tools/poses/replay.example.json) is a
+generic single-motor example. See [replay settings](tools/poses/README.md#replay-poses).
+
+## Back up and flash
+
+Only follow this section to install custom firmware on GD32F130-based STS TTL
+servos. Use the adapter set above and Python 3.10+. The example targets ID 1.
+
+```sh
+python3 -m venv tools/flash/.venv
+tools/flash/.venv/bin/python -m pip install -r tools/flash/requirements.txt
+```
 
 **Flashing can damage the servo or erase calibration.** Secure the mechanism,
 use stable power, disable torque and close other serial programs. Settings must
@@ -31,7 +97,6 @@ motors with unique IDs can stay connected: flash one ID at a time and do not
 power-cycle the bus. Recovery requires only the intended servo connected.
 
 ```sh
-npm run settings -- discover --port "$SERVO_PORT"
 npm run settings -- backup --port "$SERVO_PORT" --id 1
 ```
 
@@ -49,25 +114,25 @@ tools/flash/.venv/bin/python tools/flash/flash.py flash \
 ```
 
 Type `FLASH` when prompted and keep power connected until verification finishes.
-Repeat the flash command for each motor ID, waiting for verification each time.
+Back up and flash each remaining ID separately, waiting for verification each time.
 See [flashing and recovery](tools/flash/README.md)
 if verification fails.
 
-The **factory firmware ZIP** is for returning to factory firmware, not for the
-motion tools below. Extract it into a separate folder and follow
+To return to factory firmware, extract the **factory firmware ZIP** into a
+separate folder and follow
 [factory settings restoration](tools/flash/README.md#restore-factory-settings)
 after flashing. Keep each firmware image with its own `release.json`.
 
-## 3. Calibrate joint offsets and limits
+## Calibrate joint offsets and limits
 
-For a mechanism with bounded joint travel, select the motor IDs to calibrate:
+For an uncalibrated SO-101 or SO-102, select all six motors.
 
 ```sh
-npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3 \
+npm run settings -- calibrate --port "$SERVO_PORT" --ids 1,2,3,4,5,6 \
   --file tools/settings/calibrations/arm.json
 ```
 
-Replace the example IDs with yours; omit `--ids` to use all discovered motors
+For other setups, change the IDs or omit `--ids` to use all discovered motors
 (up to six). For SO-101 and SO-102, see the
 [labeled reference pose images](tools/settings/README.md#reference-pose-images).
 The command has two steps:
@@ -88,14 +153,14 @@ See [choosing the reference pose](tools/settings/README.md#choose-the-reference-
 Do this before recording poses or fitting gravity compensation. Existing arms
 with verified calibration do not need recalibration after a settings-preserving flash.
 
-## 4. Check communication
+## Optional communication checks
 
 Keep torque off. Set `--ids` to the connected motors.
 
 ```sh
 npm test
-npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1 --repetitions 100
-npm run telemetry -- --port "$SERVO_PORT" --ids 1 --samples 1000 --interval-ms 20 \
+npm run bus-benchmark -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --repetitions 100
+npm run telemetry -- --port "$SERVO_PORT" --ids 1,2,3,4,5,6 --samples 1000 --interval-ms 20 \
   --output tools/diagnostics/results/first-check
 ```
 
@@ -106,68 +171,7 @@ Inspect failures and flagged readings before motion. For factory/custom comparis
 follow the [hardware test guide](tools/hw-diff-tests/README.md): its full suite
 moves motors and replaces saved settings and reset templates.
 
-## 5. Record and replay poses
-
-Support the mechanism before releasing torque. Move it by hand, enter a name to
-save each pose, then type `done`. Use all required motor IDs for an arm.
-
-```sh
-npm run record-poses -- --port "$SERVO_PORT" --ids 1
-cp tools/poses/replay.example.json tools/poses/controller.local.json
-```
-
-Edit `tools/poses/controller.local.json`: set `followerPort`, provide a `profiles` entry for every
-motor, and choose suitable gains, effort limits, speed and acceleration. Example
-values are illustrative. The example references a shared profile; copy that
-profile for your own gains and update its path, or put settings inline.
-Paths are relative to the controller file. Check saved calibration and position limits first.
-The follower bus must contain exactly the configured motors. Replay handles
-powered and unpowered motors and applies changed settings automatically.
-
-Replace `POSES.json` with the recorder's saved path:
-
-```sh
-npm run replay -- tools/poses/controller.local.json POSES.json
-npm run replay -- tools/poses/controller.local.json POSES.json --run
-```
-
-The first command previews; `--run` enables motion. **Normal completion leaves
-motors powered, holding the final target. Ctrl+C is not an emergency stop.**
-See [replay settings](tools/poses/README.md#replay-poses).
-
-To compare using the motors' saved legacy PID settings, without compensation:
-
-```sh
-npm run replay-legacy -- POSES.json --port "$SERVO_PORT" --run
-```
-
-No controller file is needed. Omit `--run` for a read-only preview. See
-[legacy replay](tools/poses/README.md#legacy-replay) for speed and acceleration settings.
-
-## 6. Enable gravity compensation
-
-For `tools/poses/controller.local.json`, add this top-level field:
-
-```json
-"gravityModel": "../../host/arm-control/models/arm-upright-empty.json"
-```
-
-The included model is for the calibrated, upright **SO-ARM-102 with an empty
-gripper**. Include motors 1–6 and all six profiles. Motors 2–4 receive compensation;
-the others receive zero. Encoder calibration must match; changed mounting,
-geometry or payload needs a validated model. Do not change calibration merely
-to bypass a mismatch.
-For a different mechanism or calibration, fit and validate a matching model.
-
-[SO-101 and SO-102 controller profiles](host/arm-control/profiles/README.md)
-include PID, velocity feedforward and matching gravity models. Read their
-limitations before use; they are tied to the fitted arms' calibration.
-
-Replay, teleoperation and tuning use this same field. Gravity follows measured
-positions while the tool runs; after exit, only the final effort is retained.
-See the [gravity guide](host/arm-control/README.md) for model requirements.
-
-## 7. Tune and view motion
+## Tune and view motion
 
 Copy and edit the [tuning plan](tools/tuning/example.json) and
 [controller example](tools/tuning/controller.example.json); set the plan's
@@ -184,7 +188,7 @@ Only `run` moves hardware. Follow the [tuning order](tools/tuning/README.md#tuni
 baseline → gravity → velocity feedforward → P/D and filtering → integral if needed
 → acceleration/ramp time → combined motion → validation.
 
-For visualization, install the [simulation viewer](tools/simulation/README.md),
+For visualization, use Python 3.12 to install the [simulation viewer](tools/simulation/README.md),
 then use the event-log path printed by replay or tuning:
 
 ```sh

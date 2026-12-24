@@ -105,17 +105,19 @@ Optional top-level `durationMs` ends playback early; omit it to replay the whole
 Each pose is sent in one group command. Joint speeds scale with travel distance,
 subject to replay speed and each motor's speed limit. Each motor generates its
 own S-curve, so arrival is approximate and waypoints are not blended.
-Playback waits for the planners to finish and all measured positions to enter
-`toleranceCounts`, then starts the hold. A move exceeding `moveTimeoutMs` fails.
+Playback waits for the planners to finish, then holds for `holdMs`. After the
+hold it reports each motor's position error (target minus measured, in counts)
+and continues even when the error exceeds `toleranceCounts`. A planner still
+running after `moveTimeoutMs` fails; motor faults still stop playback.
 Manually recorded timestamps do not set playback speed.
 
 | `replay` setting | Default | Meaning |
 | --- | --- | --- |
 | `speed` | 1000 | Maximum speed, 1–65535 encoder counts/s. |
-| `holdMs` | 1000 | Pause after arrival, 0–600000 ms. |
+| `holdMs` | 1000 | Hold after planner completion, 0–600000 ms. |
 | `repeat` | 1 | Number of passes, 1–1000; each pass returns to the first pose. |
-| `moveTimeoutMs` | 30000 | Arrival timeout, 1–600000 ms. |
-| `toleranceCounts` | 10 | Allowed measured position error, 0–32767 counts. |
+| `moveTimeoutMs` | 30000 | Planner completion timeout, excluding hold, 1–600000 ms. |
+| `toleranceCounts` | 10 | Flags position errors in reports; never delays playback. 0–32767 counts. |
 
 ## Replay a recorded session
 
@@ -136,7 +138,8 @@ not reused. An intended command in a failed log may never have reached the motor
 Playback preserves recorded gaps; processing delays stretch timing instead of
 sending catch-up bursts. Feedback and gravity updates continue during pauses.
 `replay.repeat`, `moveTimeoutMs` and `toleranceCounts` apply; `speed` and `holdMs`
-apply only to named poses. The last frame must arrive before completion.
+apply only to named poses. After the last frame's planners finish, playback
+reports its position errors without waiting for them to enter tolerance.
 
 ## Legacy replay
 
@@ -172,7 +175,8 @@ attempts torque-off**, as do failures. Cleanup failures are reported.
 ## Logs and visualization
 
 Both replay commands save logs in ignored `logs/motion/`, including calibration,
-source identity, commands and feedback. Start the [telemetry viewer](../simulation/README.md)
+source identity, commands and feedback. Extension replay also saves `pose-result`
+events with targets, measured positions and errors. Start the [telemetry viewer](../simulation/README.md)
 once, then run replays in another terminal:
 
 ```sh
